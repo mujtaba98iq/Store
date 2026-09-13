@@ -16,6 +16,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { CategoryDetail } from '@app/core/models/interfaces/category';
+import { BusyButton } from '@app/shared/directives/busy-button';
 import { CategoryFormStore } from '../../data-access/category-form-store';
 
 interface CategoryFormControls {
@@ -31,7 +32,7 @@ const DESCRIPTION_MAX = 1000;
 
 @Component({
   selector: 'app-category-form',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, BusyButton],
   templateUrl: './category-form.html',
   styleUrl: './category-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

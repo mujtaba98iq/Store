@@ -1,6 +1,7 @@
 import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { BusyButton } from '@app/shared/directives/busy-button';
 import { ProductGallery } from '../../components/product-gallery/product-gallery';
 import { ProductDetailsStore } from '../../data-access/product-details-store';
 import { ProductVariant } from '../../models/product-variant.model';
@@ -14,7 +15,7 @@ import { productImageUrls } from '../../utils/product-image';
  */
 @Component({
   selector: 'app-product-details',
-  imports: [CurrencyPipe, ProductGallery, RouterLink],
+  imports: [CurrencyPipe, ProductGallery, RouterLink, BusyButton],
   templateUrl: './product-details.html',
   styleUrl: './product-details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

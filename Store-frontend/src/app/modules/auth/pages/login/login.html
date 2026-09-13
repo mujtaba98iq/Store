@@ -39,8 +39,8 @@
         }
       </div>
 
-      <button class="btn btn--dark signin__submit" type="submit" [disabled]="submitting()">
-        {{ submitting() ? 'Signing in…' : 'Sign in' }}
+      <button class="btn btn--dark signin__submit" type="submit" [appBusy]="submitting()">
+        Sign in
       </button>
     </form>
   </div>

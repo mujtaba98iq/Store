@@ -60,7 +60,8 @@
                     class="stepper__btn"
                     type="button"
                     [attr.aria-label]="'One fewer ' + line.label"
-                    [disabled]="isBusy()"
+                    [appBusy]="isStepping(line, -1)"
+                    [appBusyDisabled]="isBusy()"
                     (click)="stepQuantity(line, -1)"
                   >
                     −
@@ -80,7 +81,8 @@
                     class="stepper__btn"
                     type="button"
                     [attr.aria-label]="'One more ' + line.label"
-                    [disabled]="isBusy()"
+                    [appBusy]="isStepping(line, 1)"
+                    [appBusyDisabled]="isBusy()"
                     (click)="stepQuantity(line, 1)"
                   >
                     +
@@ -93,10 +95,11 @@
               <button
                 class="link-btn link-btn--danger line__remove"
                 type="button"
-                [disabled]="isBusy()"
+                [appBusy]="isRemoving(line)"
+                [appBusyDisabled]="isBusy()"
                 (click)="askToRemove(line)"
               >
-                {{ pendingItemId() === line.item.id ? 'Working…' : 'Remove' }}
+                Remove
               </button>
             </li>
           }
@@ -123,10 +126,11 @@
           <button
             class="link-btn link-btn--danger summary__clear"
             type="button"
-            [disabled]="isBusy()"
+            [appBusy]="isClearing()"
+            [appBusyDisabled]="isBusy()"
             (click)="askToClear()"
           >
-            {{ isClearing() ? 'Emptying…' : 'Empty the cart' }}
+            Empty the cart
           </button>
         </aside>
       </div>

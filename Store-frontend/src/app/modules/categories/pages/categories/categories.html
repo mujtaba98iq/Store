@@ -87,8 +87,8 @@
         <button class="btn btn--sm btn--light" type="button" (click)="retry()">Try again</button>
       </div>
     } @else if (isLoading() && !items().length) {
-      <div class="loading">
-        <span class="spinner" role="status" aria-label="Loading categories"></span>
+      <div class="loading" role="status" aria-label="Loading categories">
+        <app-spinner />
       </div>
     } @else if (items().length) {
       <div class="table-wrap">
@@ -146,10 +146,10 @@
                   <button
                     class="row-btn row-btn--danger"
                     type="button"
-                    [disabled]="deletingId() === category.id"
+                    [appBusy]="deletingId() === category.id"
                     (click)="askToDelete(category)"
                   >
-                    {{ deletingId() === category.id ? 'Deleting…' : 'Delete' }}
+                    Delete
                   </button>
                 </td>
               </tr>

@@ -125,8 +125,8 @@
     <button class="btn btn--light" type="button" (click)="cancel()" [disabled]="saving()">
       Cancel
     </button>
-    <button class="btn btn--dark" type="submit" [disabled]="saving()">
-      {{ saving() ? 'Saving…' : isEdit() ? 'Save changes' : 'Create product' }}
+    <button class="btn btn--dark" type="submit" [appBusy]="saving()">
+      {{ isEdit() ? 'Save changes' : 'Create product' }}
     </button>
   </div>
 </form>

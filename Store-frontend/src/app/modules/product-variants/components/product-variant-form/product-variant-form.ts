@@ -15,6 +15,7 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
+import { BusyButton } from '@app/shared/directives/busy-button';
 import { ProductVariantFormStore } from '../../data-access/product-variant-form-store';
 import { CreateProductVariantBody, ProductVariant } from '../../models/product-variant.model';
 import { ProductOption } from '../../models/product.model';
@@ -49,7 +50,7 @@ function toPrice(raw: number | null): number | undefined {
 
 @Component({
   selector: 'app-product-variant-form',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, BusyButton],
   templateUrl: './product-variant-form.html',
   styleUrl: './product-variant-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

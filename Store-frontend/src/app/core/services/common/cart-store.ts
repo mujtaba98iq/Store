@@ -7,6 +7,22 @@ import { ToastService } from '@app/core/services/common/toast';
 import { describeError } from '@app/core/utils/api-error';
 
 /**
+ * What a line's write is doing. A quantity change and a removal are started from
+ * different controls on the row, so the row has to know which of them to show as
+ * working - not merely that something about the line is in flight.
+ */
+export const CartWrite = {
+  Quantity: 'quantity',
+  Removal: 'removal',
+} as const;
+export type CartWrite = (typeof CartWrite)[keyof typeof CartWrite];
+
+interface PendingWrite {
+  readonly cartItemId: string;
+  readonly kind: CartWrite;
+}
+
+/**
  * The shopper's cart, held once for the whole app.
  *
  * Root-scoped on purpose: the header badge, the product page's add button and the
@@ -28,7 +44,7 @@ export class CartStore {
   private readonly loadingState = signal(false);
   private readonly errorState = signal<string | null>(null);
   private readonly addingState = signal(false);
-  private readonly pendingItemState = signal<string | null>(null);
+  private readonly pendingItemState = signal<PendingWrite | null>(null);
   private readonly clearingState = signal(false);
 
   readonly cart = this.cartState.asReadonly();
@@ -37,7 +53,11 @@ export class CartStore {
   readonly errorMessage = this.errorState.asReadonly();
   readonly isAdding = this.addingState.asReadonly();
   /** The line with a write in flight, so its row can show the progress. */
-  readonly pendingItemId = this.pendingItemState.asReadonly();
+  readonly pendingItemId = computed(() => this.pendingItemState()?.cartItemId ?? null);
+
+  /** Which of the line's controls that write belongs to. */
+  readonly pendingWrite = computed(() => this.pendingItemState()?.kind ?? null);
+
   readonly isClearing = this.clearingState.asReadonly();
 
   readonly items = computed<readonly CartItem[]>(() => this.cartState()?.items ?? []);
@@ -131,7 +151,7 @@ export class CartStore {
       return;
     }
 
-    this.pendingItemState.set(cartItemId);
+    this.pendingItemState.set({ cartItemId, kind: CartWrite.Quantity });
 
     this.api
       .updateItem(cartItemId, { quantity })
@@ -148,7 +168,7 @@ export class CartStore {
       return;
     }
 
-    this.pendingItemState.set(cartItemId);
+    this.pendingItemState.set({ cartItemId, kind: CartWrite.Removal });
 
     this.api
       .removeItem(cartItemId)

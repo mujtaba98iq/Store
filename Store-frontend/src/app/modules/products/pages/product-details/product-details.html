@@ -140,10 +140,11 @@
               <button
                 class="btn btn--dark buy__add"
                 type="button"
-                [disabled]="!canAddToCart()"
+                [appBusy]="isAdding()"
+                [appBusyDisabled]="!canAddToCart()"
                 (click)="addToCart()"
               >
-                {{ isAdding() ? 'Adding…' : 'Add to Cart' }}
+                Add to Cart
               </button>
 
               <a class="buy__link" routerLink="/cart">View your cart</a>

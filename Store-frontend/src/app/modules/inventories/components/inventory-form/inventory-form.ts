@@ -18,6 +18,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { BusyButton } from '@app/shared/directives/busy-button';
 import { InventoryFormStore } from '../../data-access/inventory-form-store';
 import { Inventory } from '../../models/inventory.model';
 import { ProductVariant } from '../../models/product-variant.model';
@@ -46,7 +47,7 @@ function reservedWithinQuantity(group: AbstractControl): ValidationErrors | null
 
 @Component({
   selector: 'app-inventory-form',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, BusyButton],
   templateUrl: './inventory-form.html',
   styleUrl: './inventory-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

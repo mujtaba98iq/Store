@@ -2,6 +2,7 @@ import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Modal } from '@app/shared/components/modal/modal';
+import { BusyButton } from '@app/shared/directives/busy-button';
 import { CartLine, CartPageStore } from '../../data-access/cart-page-store';
 
 /**
@@ -12,7 +13,7 @@ import { CartLine, CartPageStore } from '../../data-access/cart-page-store';
  */
 @Component({
   selector: 'app-cart',
-  imports: [CurrencyPipe, RouterLink, Modal],
+  imports: [CurrencyPipe, RouterLink, Modal, BusyButton],
   templateUrl: './cart.html',
   styleUrl: './cart.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,7 +38,16 @@ export class Cart {
   protected readonly isClearConfirmOpen = this.store.isClearConfirmOpen;
 
   protected stepQuantity(line: CartLine, by: number): void {
-    this.store.setQuantity(line, line.item.quantity + by);
+    this.store.stepQuantity(line, by);
+  }
+
+  /** Which control on the row is waiting on its own request. */
+  protected isStepping(line: CartLine, by: number): boolean {
+    return this.store.isStepping(line, by);
+  }
+
+  protected isRemoving(line: CartLine): boolean {
+    return this.store.isRemoving(line);
   }
 
   /**

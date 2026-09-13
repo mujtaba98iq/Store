@@ -178,13 +178,16 @@
     padding: clamp(3rem, 8vw, 4.5rem) 0;
   }
 
-  .spinner {
-    width: 2rem;
-    height: 2rem;
-    border: 2px solid var(--STOR-line);
-    border-top-color: var(--STOR-ink);
-    border-radius: 50%;
-    animation: admin-spinner-turn 0.8s linear infinite;
+  /*
+   * The shared ring, scaled up from button size to fill the space the table would
+   * have taken. Scoped to the loader rather than to .admin: a row button turning
+   * its own ring is inside .admin too, and must keep the size its type gives it.
+   */
+  .loading app-spinner {
+    --spinner-size: 2rem;
+    --spinner-thickness: 3px;
+
+    color: var(--STOR-ink);
   }
 
   .empty {
@@ -251,18 +254,5 @@
     justify-content: flex-end;
     gap: 0.75rem;
     margin-top: 0.5rem;
-  }
-}
-
-@keyframes admin-spinner-turn {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* The global reduced-motion rule only shortens animations; this stops this one. */
-@media (prefers-reduced-motion: reduce) {
-  .admin .spinner {
-    animation: none;
   }
 }

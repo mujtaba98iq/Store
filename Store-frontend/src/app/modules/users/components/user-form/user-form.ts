@@ -15,6 +15,7 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
+import { BusyButton } from '@app/shared/directives/busy-button';
 import { UserFormStore } from '../../data-access/user-form-store';
 import { User, UserRole } from '../../models/user.model';
 
@@ -36,7 +37,7 @@ const ROLES: readonly { readonly label: string; readonly value: string }[] = [
 
 @Component({
   selector: 'app-user-form',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, BusyButton],
   templateUrl: './user-form.html',
   styleUrl: './user-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

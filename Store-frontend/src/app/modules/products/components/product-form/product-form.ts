@@ -17,6 +17,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { Category } from '@app/core/models/interfaces/category';
+import { BusyButton } from '@app/shared/directives/busy-button';
 import { ProductFields, ProductFormStore } from '../../data-access/product-form-store';
 import { Product } from '../../models/product.model';
 import { IMAGE_ACCEPT, MAX_IMAGE_SIZE_IN_MEGABYTES, imageFileError } from '../../utils/image-file';
@@ -31,7 +32,7 @@ interface ProductFormControls {
 
 @Component({
   selector: 'app-product-form',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, BusyButton],
   templateUrl: './product-form.html',
   styleUrl: './product-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

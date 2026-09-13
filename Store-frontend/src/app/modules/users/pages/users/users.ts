@@ -2,13 +2,15 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Modal } from '@app/shared/components/modal/modal';
 import { Pager } from '@app/shared/components/pager/pager';
+import { Spinner } from '@app/shared/components/spinner/spinner';
+import { BusyButton } from '@app/shared/directives/busy-button';
 import { UserForm } from '../../components/user-form/user-form';
 import { UsersStore } from '../../data-access/users-store';
 import { User } from '../../models/user.model';
 
 @Component({
   selector: 'app-users',
-  imports: [DatePipe, Modal, Pager, UserForm],
+  imports: [DatePipe, Modal, Pager, UserForm, Spinner, BusyButton],
   templateUrl: './users.html',
   styleUrl: './users.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { CartItem } from '@app/core/models/interfaces/cart';
-import { CartStore } from '@app/core/services/common/cart-store';
+import { CartStore, CartWrite } from '@app/core/services/common/cart-store';
 import { ApiCartVariantsLookupService } from '../api/product-variants';
 import { ProductVariant } from '../models/product-variant.model';
 
@@ -70,11 +70,28 @@ export class CartPageStore {
     }),
   );
 
+  /**
+   * Which way the stepper was pressed for the write now in flight. A row has two
+   * stepper buttons and a Remove, all waiting on the same request, and only the
+   * one that was actually pressed should be shown working.
+   */
+  private readonly steppedBy = signal(0);
+
   /** The line the shopper has asked to remove, held until they confirm. */
   readonly pendingRemoval = signal<CartLine | null>(null);
   readonly isClearConfirmOpen = signal(false);
 
+  /** A press of one of the row's stepper buttons. */
+  stepQuantity(line: CartLine, by: number): void {
+    this.write(line, line.item.quantity + by, by);
+  }
+
+  /** A quantity typed into the row's box, which no stepper button is waiting on. */
   setQuantity(line: CartLine, quantity: number): void {
+    this.write(line, quantity, 0);
+  }
+
+  private write(line: CartLine, quantity: number, steppedBy: number): void {
     // Stepping below one is a removal, and the API refuses a quantity of zero, so
     // the shopper is asked to confirm rather than being sent a request that fails.
     if (quantity < 1) {
@@ -83,8 +100,23 @@ export class CartPageStore {
     }
 
     if (quantity !== line.item.quantity) {
+      this.steppedBy.set(steppedBy);
       this.cart.updateQuantity(line.item.id, quantity);
     }
+  }
+
+  /** True for the one stepper button whose own change is still out. */
+  isStepping(line: CartLine, by: number): boolean {
+    return this.isWriting(line, CartWrite.Quantity) && this.steppedBy() === by;
+  }
+
+  /** True for the Remove that is waiting on the removal it confirmed. */
+  isRemoving(line: CartLine): boolean {
+    return this.isWriting(line, CartWrite.Removal);
+  }
+
+  private isWriting(line: CartLine, kind: CartWrite): boolean {
+    return this.cart.pendingItemId() === line.item.id && this.cart.pendingWrite() === kind;
   }
 
   askToRemove(line: CartLine): void {
