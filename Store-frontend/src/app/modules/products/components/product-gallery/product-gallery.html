@@ -74,8 +74,8 @@
   }
 </div>
 
-<!-- The full-screen view. Nothing on the page can be reached while it is up, so it
-     carries its own copy of the rail rather than sending the shopper back down. -->
+<!-- The full-screen view carries its own copy of the rail: nothing on the page
+     behind it can be reached while it is up. -->
 @if (isZoomed()) {
   <div class="lightbox" role="dialog" aria-modal="true" [attr.aria-label]="alt() || 'Product'">
     <button

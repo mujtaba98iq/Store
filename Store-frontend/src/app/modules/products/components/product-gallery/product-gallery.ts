@@ -11,10 +11,8 @@ import {
 } from '@angular/core';
 
 /**
- * Every picture a product has, as one piece of furniture: a large stage, a rail of
- * thumbnails beside it, and a full-screen view for the shopper who wants to look
- * closer. A shop sells on its photographs, so all of them are reachable rather
- * than only the primary one.
+ * Every picture a product has: a large stage, a rail of thumbnails beside it, and
+ * a full-screen view for a closer look.
  *
  * The list is given already ordered and already filtered to fetchable URLs -
  * `productImageUrls` decides what is worth showing; this only decides how.
@@ -25,8 +23,8 @@ import {
   styleUrl: './product-gallery.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    // Escape and the arrow keys have to be heard wherever focus went once the
-    // full-screen view is open, and it renders outside this component's box.
+    // The full-screen view renders outside this component's box, so its keys have
+    // to be heard wherever focus went.
     '(document:keydown.escape)': 'close()',
     '(document:keydown.arrowleft)': 'stepWhileZoomed(-1)',
     '(document:keydown.arrowright)': 'stepWhileZoomed(1)',

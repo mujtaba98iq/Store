@@ -2,37 +2,44 @@
   display: block;
 }
 
+/* The stage */
+
 .gallery {
   display: grid;
   gap: 0.75rem;
 }
 
-/* The stage --------------------------------------------------------------- */
-
 .gallery__stage {
   position: relative;
   overflow: hidden;
-  /* How tall the stage may be is the page's decision - it is the one that knows
-     what else is on screen - and a square image follows the width it is left. */
+  /* The page caps the height; a square image follows the width it is left. */
   max-width: var(--gallery-stage-max, none);
   background: var(--STOR-cream);
   border-radius: var(--radius-card);
 }
 
-.gallery__zoom {
-  display: block;
-  width: 100%;
+.gallery__zoom,
+.lightbox__backdrop {
   padding: 0;
   background: none;
   border: 0;
+}
+
+.gallery__zoom {
+  display: block;
+  width: 100%;
   cursor: zoom-in;
 }
 
-.gallery__image {
+.gallery__image,
+.thumb img {
   display: block;
   width: 100%;
   aspect-ratio: 1;
   object-fit: cover;
+}
+
+.gallery__image {
   transition: transform 0.6s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
@@ -43,50 +50,6 @@
 .gallery__zoom:focus-visible {
   outline: 2px solid var(--STOR-ink);
   outline-offset: -4px;
-}
-
-.gallery__arrow {
-  position: absolute;
-  top: 50%;
-  translate: 0 -50%;
-  display: grid;
-  place-items: center;
-  width: 2.6rem;
-  height: 2.6rem;
-  color: var(--STOR-ink);
-  background: rgba(255, 255, 255, 0.88);
-  border: 1px solid var(--STOR-line);
-  border-radius: 50%;
-  cursor: pointer;
-  box-shadow: 0 6px 18px rgba(36, 31, 27, 0.14);
-  transition:
-    opacity 0.2s ease,
-    background-color 0.2s ease;
-}
-
-.gallery__arrow:hover {
-  background: var(--STOR-surface);
-}
-
-.gallery__arrow--prev {
-  left: 0.75rem;
-}
-
-.gallery__arrow--next {
-  right: 0.75rem;
-}
-
-/* Where there is a pointer the arrows stay out of the photograph until they are
-   wanted; a touch screen never hovers, so there they are simply always there. */
-@media (hover: hover) {
-  .gallery__arrow {
-    opacity: 0;
-  }
-
-  .gallery__stage:hover .gallery__arrow,
-  .gallery__arrow:focus-visible {
-    opacity: 1;
-  }
 }
 
 .gallery__counter {
@@ -102,13 +65,73 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The rail ---------------------------------------------------------------- */
+/* The round buttons: on the stage, and on the full-screen view */
 
-.gallery__thumbs {
+.gallery__arrow,
+.lightbox__close,
+.lightbox__arrow {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  cursor: pointer;
+  transition:
+    opacity 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.gallery__arrow,
+.lightbox__arrow {
+  top: 50%;
+  translate: 0 -50%;
+}
+
+.gallery__arrow {
+  width: 2.6rem;
+  height: 2.6rem;
+  color: var(--STOR-ink);
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid var(--STOR-line);
+  box-shadow: 0 6px 18px rgba(36, 31, 27, 0.14);
+}
+
+.gallery__arrow:hover {
+  background: var(--STOR-surface);
+}
+
+.gallery__arrow--prev {
+  left: 0.75rem;
+}
+
+.gallery__arrow--next {
+  right: 0.75rem;
+}
+
+/* Where there is a pointer the arrows stay off the photograph until they are
+   wanted; a touch screen never hovers, so there they are always there. */
+@media (hover: hover) {
+  .gallery__arrow {
+    opacity: 0;
+  }
+
+  .gallery__stage:hover .gallery__arrow,
+  .gallery__arrow:focus-visible {
+    opacity: 1;
+  }
+}
+
+/* The rail */
+
+.gallery__thumbs,
+.lightbox__thumbs {
   display: flex;
   gap: 0.5rem;
+  max-width: 100%;
   overflow-x: auto;
   padding-bottom: 0.25rem;
+}
+
+.gallery__thumbs {
   scrollbar-width: thin;
 }
 
@@ -127,13 +150,6 @@
     border-color 0.2s ease;
 }
 
-.thumb img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 1;
-  object-fit: cover;
-}
-
 .thumb:hover {
   opacity: 1;
 }
@@ -150,26 +166,16 @@
   outline-offset: 2px;
 }
 
-/* Once the column is wide enough to give the stage room, the rail stands beside
-   it rather than underneath, which is where a shopper looks for it. */
+/* Wide enough to give the stage room: the rail stands beside it rather than
+   underneath. A single image has no rail, so it reserves no column for one. */
 @media (min-width: 720px) {
-  .gallery {
+  .gallery:not(.gallery--single) {
     grid-template-columns: 4.75rem minmax(0, 1fr);
     align-items: start;
   }
 
-  .gallery__stage {
+  .gallery:not(.gallery--single) .gallery__stage {
     grid-area: 1 / 2;
-  }
-
-  /* One photograph has no rail, so it reserves no column for one - otherwise the
-     image stands in an empty gutter, indented from everything above it. */
-  .gallery--single {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .gallery--single .gallery__stage {
-    grid-area: 1 / 1;
   }
 
   .gallery__thumbs {
@@ -178,8 +184,7 @@
     overflow-x: visible;
     overflow-y: auto;
     padding-bottom: 0;
-    /* The row is the stage's height; min-height:0 stops a long rail from
-       stretching it, so the extra thumbnails scroll instead. */
+    /* min-height:0 stops a long rail stretching the stage's row; it scrolls. */
     height: 100%;
     min-height: 0;
   }
@@ -189,7 +194,7 @@
   }
 }
 
-/* The full-screen view ---------------------------------------------------- */
+/* The full-screen view */
 
 .lightbox {
   position: fixed;
@@ -214,32 +219,22 @@
 .lightbox__backdrop {
   position: absolute;
   inset: 0;
-  padding: 0;
-  background: none;
-  border: 0;
   cursor: zoom-out;
 }
 
-/* Stretched over the whole row rather than shrink-to-fit: an auto-width frame
-   and a percentage-sized image inside it size each other in a circle, and the
-   frame resolves to nothing. Clicks fall through to the backdrop behind. */
+/* Stretched over the row rather than shrink-to-fit: an auto-width frame and a
+   percentage-sized image size each other in a circle, and the frame resolves to
+   nothing. Clicks fall through to the backdrop behind. */
 .lightbox__frame {
   position: relative;
   justify-self: stretch;
   align-self: stretch;
-  min-width: 0;
-  min-height: 0;
-  width: 100%;
-  height: 100%;
   margin: 0;
   pointer-events: none;
 }
 
-/* Laid over the frame rather than sized by it. A percentage max-height against a
-   grid row does not resolve, so a tall photograph kept its own full height and ran
-   off the bottom of the screen - which looks exactly like being zoomed into its
-   top corner. A box of the frame's size, with the picture contained inside it,
-   always shows the whole of it however tall it is. */
+/* Laid over the frame rather than sized by it, so a tall photograph is shown
+   whole instead of keeping its own height and running off the bottom. */
 .lightbox__frame img {
   position: absolute;
   inset: 0;
@@ -250,17 +245,11 @@
 
 .lightbox__close,
 .lightbox__arrow {
-  position: absolute;
-  display: grid;
-  place-items: center;
   width: 2.9rem;
   height: 2.9rem;
   color: #f6f1ea;
   background: rgba(255, 255, 255, 0.12);
   border: 1px solid rgba(255, 255, 255, 0.24);
-  border-radius: 50%;
-  cursor: pointer;
-  transition: background-color 0.2s ease;
 }
 
 .lightbox__close:hover,
@@ -279,25 +268,12 @@
   right: clamp(1rem, 4vw, 2rem);
 }
 
-.lightbox__arrow {
-  top: 50%;
-  translate: 0 -50%;
-}
-
 .lightbox__arrow--prev {
   left: clamp(0.5rem, 3vw, 2rem);
 }
 
 .lightbox__arrow--next {
   right: clamp(0.5rem, 3vw, 2rem);
-}
-
-.lightbox__thumbs {
-  display: flex;
-  gap: 0.5rem;
-  max-width: 100%;
-  overflow-x: auto;
-  padding-bottom: 0.25rem;
 }
 
 .thumb--dark {
