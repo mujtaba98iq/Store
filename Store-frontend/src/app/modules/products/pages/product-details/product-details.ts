@@ -1,9 +1,10 @@
 import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { ProductGallery } from '../../components/product-gallery/product-gallery';
 import { ProductDetailsStore } from '../../data-access/product-details-store';
 import { ProductVariant } from '../../models/product-variant.model';
-import { productImageUrl } from '../../utils/product-image';
+import { productImageUrls } from '../../utils/product-image';
 
 /**
  * One product, and the two choices that turn it into a cart line: which variant,
@@ -13,7 +14,7 @@ import { productImageUrl } from '../../utils/product-image';
  */
 @Component({
   selector: 'app-product-details',
-  imports: [CurrencyPipe, RouterLink],
+  imports: [CurrencyPipe, ProductGallery, RouterLink],
   templateUrl: './product-details.html',
   styleUrl: './product-details.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -38,10 +39,10 @@ export class ProductDetails {
   protected readonly canAddToCart = this.store.canAddToCart;
   protected readonly isAdding = this.store.isAdding;
 
-  /** Uploaded image first, then the legacy imagePath. */
-  protected readonly image = computed(() => {
+  /** Every picture the product has, primary first, for the gallery to show. */
+  protected readonly images = computed<readonly string[]>(() => {
     const product = this.product();
-    return product ? productImageUrl(product) : '';
+    return product ? productImageUrls(product) : [];
   });
 
   protected readonly categoryName = computed(() => this.product()?.categories[0]?.name ?? '');

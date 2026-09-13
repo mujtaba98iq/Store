@@ -37,19 +37,38 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: start;
   }
+
+  /* The photographs stay in view while a long description is read past them, and
+     the square image is capped so the page fits the viewport rather than handing
+     the shopper a scrollbar to see the whole of it. The 16rem taken off is what
+     sits above and below it: the header, the crumbs and the padding under the
+     page. On a tall screen the cap is wider than the column, so it does nothing
+     and the image is as large as it ever was. */
+  .detail__gallery {
+    position: sticky;
+    top: clamp(1rem, 3vw, 2rem);
+    z-index: 1;
+    --gallery-stage-max: calc(100vh - 16rem);
+    --gallery-stage-max: calc(100svh - 16rem);
+  }
+
+  /* With the page meant to fit the viewport, a deep skirt of padding under it is
+     the difference between fitting and a scrollbar for nothing. */
+  .detail {
+    padding-bottom: clamp(1.5rem, 3vw, 2.5rem);
+  }
+
+  .detail__media,
+  .skeleton--media {
+    max-width: calc(100vh - 16rem);
+    max-width: calc(100svh - 16rem);
+  }
 }
 
 .detail__media {
   overflow: hidden;
   background: var(--STOR-cream);
   border-radius: var(--radius-card);
-}
-
-.detail__media img {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 1;
-  object-fit: cover;
 }
 
 .detail__fallback {

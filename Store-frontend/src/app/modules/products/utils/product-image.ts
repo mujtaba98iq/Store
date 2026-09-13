@@ -30,3 +30,17 @@ export function productImageUrl(product: Product): string {
 
   return [...uploaded, product.imagePath].find(isFetchable)?.trim() ?? '';
 }
+
+/**
+ * Every image worth rendering, in the order the storefront shows them: the primary
+ * upload, the rest by display order, then the legacy `imagePath` when it points
+ * somewhere fetchable. Duplicates are dropped so the same picture is not offered
+ * twice in a gallery - the legacy column often repeats the first upload.
+ */
+export function productImageUrls(product: Product): readonly string[] {
+  const uploaded = [...product.images].sort(byProminence).map((image) => image.imageUrl);
+
+  const usable = [...uploaded, product.imagePath].filter(isFetchable).map((url) => url.trim());
+
+  return [...new Set(usable)];
+}

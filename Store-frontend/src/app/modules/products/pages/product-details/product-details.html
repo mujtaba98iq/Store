@@ -24,10 +24,10 @@
     </div>
   } @else if (product(); as item) {
     <div class="detail__layout">
-      <div class="detail__media">
-        @if (image()) {
-          <img [src]="image()" [alt]="item.name" />
-        } @else {
+      @if (images().length) {
+        <app-product-gallery class="detail__gallery" [images]="images()" [alt]="item.name" />
+      } @else {
+        <div class="detail__media">
           <div class="detail__fallback" aria-hidden="true">
             <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
               <rect
@@ -42,8 +42,8 @@
               <path d="M20 18v-6h8v6" stroke="currentColor" stroke-width="1.6" />
             </svg>
           </div>
-        }
-      </div>
+        </div>
+      }
 
       <div class="detail__pane">
         @if (categoryName()) {

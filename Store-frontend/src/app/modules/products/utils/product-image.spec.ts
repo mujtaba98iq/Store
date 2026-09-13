@@ -1,5 +1,5 @@
 import { Product, ProductImage } from '../models/product.model';
-import { productImageUrl } from './product-image';
+import { productImageUrl, productImageUrls } from './product-image';
 
 const CLOUDINARY = 'https://res.cloudinary.com/lvkdjyco/image/upload/v1/store/a.webp';
 
@@ -87,6 +87,59 @@ describe('productImageUrl', () => {
   it('does not mutate the images array while sorting', () => {
     const images = [image({ id: 'i1', displayOrder: 5 }), image({ id: 'i2', displayOrder: 1 })];
     productImageUrl(product({ images }));
+
+    expect(images.map((i) => i.id)).toEqual(['i1', 'i2']);
+  });
+});
+
+describe('productImageUrls', () => {
+  it('lists the uploads primary first, then by display order', () => {
+    const images = [
+      image({ id: 'i1', imageUrl: 'https://cdn.example/late.webp', displayOrder: 5 }),
+      image({ id: 'i2', imageUrl: 'https://cdn.example/early.webp', displayOrder: 1 }),
+      image({
+        id: 'i3',
+        imageUrl: 'https://cdn.example/primary.webp',
+        isPrimary: true,
+        displayOrder: 9,
+      }),
+    ];
+
+    expect(productImageUrls(product({ images }))).toEqual([
+      'https://cdn.example/primary.webp',
+      'https://cdn.example/early.webp',
+      'https://cdn.example/late.webp',
+    ]);
+  });
+
+  it('keeps an absolute imagePath as the last image', () => {
+    const images = [image({ imageUrl: CLOUDINARY })];
+
+    expect(
+      productImageUrls(product({ images, imagePath: 'https://cdn.example/legacy.png' })),
+    ).toEqual([CLOUDINARY, 'https://cdn.example/legacy.png']);
+  });
+
+  it('drops relative candidates rather than offering a 404', () => {
+    const images = [image({ imageUrl: 'IMageURL.png' }), image({ id: 'i2', imageUrl: CLOUDINARY })];
+
+    expect(productImageUrls(product({ images }))).toEqual([CLOUDINARY]);
+  });
+
+  // The legacy column is often a copy of the first upload.
+  it('does not offer the same picture twice', () => {
+    const images = [image({ imageUrl: CLOUDINARY })];
+
+    expect(productImageUrls(product({ images, imagePath: CLOUDINARY }))).toEqual([CLOUDINARY]);
+  });
+
+  it('is empty when nothing is fetchable', () => {
+    expect(productImageUrls(product())).toEqual([]);
+  });
+
+  it('does not mutate the images array while sorting', () => {
+    const images = [image({ id: 'i1', displayOrder: 5 }), image({ id: 'i2', displayOrder: 1 })];
+    productImageUrls(product({ images }));
 
     expect(images.map((i) => i.id)).toEqual(['i1', 'i2']);
   });

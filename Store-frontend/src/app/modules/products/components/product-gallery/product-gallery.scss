@@ -1,0 +1,334 @@
+:host {
+  display: block;
+}
+
+.gallery {
+  display: grid;
+  gap: 0.75rem;
+}
+
+/* The stage --------------------------------------------------------------- */
+
+.gallery__stage {
+  position: relative;
+  overflow: hidden;
+  /* How tall the stage may be is the page's decision - it is the one that knows
+     what else is on screen - and a square image follows the width it is left. */
+  max-width: var(--gallery-stage-max, none);
+  background: var(--STOR-cream);
+  border-radius: var(--radius-card);
+}
+
+.gallery__zoom {
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: zoom-in;
+}
+
+.gallery__image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  transition: transform 0.6s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.gallery__zoom:hover .gallery__image {
+  transform: scale(1.04);
+}
+
+.gallery__zoom:focus-visible {
+  outline: 2px solid var(--STOR-ink);
+  outline-offset: -4px;
+}
+
+.gallery__arrow {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  color: var(--STOR-ink);
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid var(--STOR-line);
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(36, 31, 27, 0.14);
+  transition:
+    opacity 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.gallery__arrow:hover {
+  background: var(--STOR-surface);
+}
+
+.gallery__arrow--prev {
+  left: 0.75rem;
+}
+
+.gallery__arrow--next {
+  right: 0.75rem;
+}
+
+/* Where there is a pointer the arrows stay out of the photograph until they are
+   wanted; a touch screen never hovers, so there they are simply always there. */
+@media (hover: hover) {
+  .gallery__arrow {
+    opacity: 0;
+  }
+
+  .gallery__stage:hover .gallery__arrow,
+  .gallery__arrow:focus-visible {
+    opacity: 1;
+  }
+}
+
+.gallery__counter {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  padding: 0.2rem 0.6rem;
+  color: var(--STOR-ink);
+  background: rgba(255, 255, 255, 0.86);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The rail ---------------------------------------------------------------- */
+
+.gallery__thumbs {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+  scrollbar-width: thin;
+}
+
+.thumb {
+  flex: 0 0 auto;
+  width: 4.25rem;
+  padding: 0;
+  overflow: hidden;
+  background: var(--STOR-cream);
+  border: 1px solid var(--STOR-line);
+  border-radius: 10px;
+  cursor: pointer;
+  opacity: 0.65;
+  transition:
+    opacity 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.thumb img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+
+.thumb:hover {
+  opacity: 1;
+}
+
+/* The chosen one is marked by weight, not by colour alone. */
+.thumb--active {
+  opacity: 1;
+  border-color: var(--STOR-ink);
+  box-shadow: inset 0 0 0 1px var(--STOR-ink);
+}
+
+.thumb:focus-visible {
+  outline: 2px solid var(--STOR-ink);
+  outline-offset: 2px;
+}
+
+/* Once the column is wide enough to give the stage room, the rail stands beside
+   it rather than underneath, which is where a shopper looks for it. */
+@media (min-width: 720px) {
+  .gallery {
+    grid-template-columns: 4.75rem minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .gallery__stage {
+    grid-area: 1 / 2;
+  }
+
+  /* One photograph has no rail, so it reserves no column for one - otherwise the
+     image stands in an empty gutter, indented from everything above it. */
+  .gallery--single {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gallery--single .gallery__stage {
+    grid-area: 1 / 1;
+  }
+
+  .gallery__thumbs {
+    grid-area: 1 / 1;
+    flex-direction: column;
+    overflow-x: visible;
+    overflow-y: auto;
+    padding-bottom: 0;
+    /* The row is the stage's height; min-height:0 stops a long rail from
+       stretching it, so the extra thumbnails scroll instead. */
+    height: 100%;
+    min-height: 0;
+  }
+
+  .thumb {
+    width: 100%;
+  }
+}
+
+/* The full-screen view ---------------------------------------------------- */
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  gap: 1rem;
+  padding: clamp(1rem, 4vw, 2.5rem);
+  background: rgba(18, 15, 13, 0.96);
+  backdrop-filter: blur(4px);
+  animation: lightbox-in 0.2s ease both;
+}
+
+@keyframes lightbox-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.lightbox__backdrop {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: zoom-out;
+}
+
+/* Stretched over the whole row rather than shrink-to-fit: an auto-width frame
+   and a percentage-sized image inside it size each other in a circle, and the
+   frame resolves to nothing. Clicks fall through to the backdrop behind. */
+.lightbox__frame {
+  position: relative;
+  justify-self: stretch;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  pointer-events: none;
+}
+
+/* Laid over the frame rather than sized by it. A percentage max-height against a
+   grid row does not resolve, so a tall photograph kept its own full height and ran
+   off the bottom of the screen - which looks exactly like being zoomed into its
+   top corner. A box of the frame's size, with the picture contained inside it,
+   always shows the whole of it however tall it is. */
+.lightbox__frame img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.lightbox__close,
+.lightbox__arrow {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 2.9rem;
+  height: 2.9rem;
+  color: #f6f1ea;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.lightbox__close:hover,
+.lightbox__arrow:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.lightbox__close:focus-visible,
+.lightbox__arrow:focus-visible {
+  outline: 2px solid #f6f1ea;
+  outline-offset: 2px;
+}
+
+.lightbox__close {
+  top: clamp(1rem, 4vw, 2rem);
+  right: clamp(1rem, 4vw, 2rem);
+}
+
+.lightbox__arrow {
+  top: 50%;
+  translate: 0 -50%;
+}
+
+.lightbox__arrow--prev {
+  left: clamp(0.5rem, 3vw, 2rem);
+}
+
+.lightbox__arrow--next {
+  right: clamp(0.5rem, 3vw, 2rem);
+}
+
+.lightbox__thumbs {
+  display: flex;
+  gap: 0.5rem;
+  max-width: 100%;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+}
+
+.thumb--dark {
+  width: 3.5rem;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.thumb--dark.thumb--active {
+  border-color: #f6f1ea;
+  box-shadow: inset 0 0 0 1px #f6f1ea;
+}
+
+.thumb--dark:focus-visible {
+  outline-color: #f6f1ea;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gallery__image,
+  .gallery__arrow,
+  .thumb,
+  .lightbox__close,
+  .lightbox__arrow {
+    transition: none;
+  }
+
+  .gallery__zoom:hover .gallery__image {
+    transform: none;
+  }
+
+  .lightbox {
+    animation: none;
+  }
+}
