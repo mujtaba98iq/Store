@@ -9,6 +9,17 @@ export interface CartItem {
   readonly id: string;
   readonly cartId: string;
   readonly productVariantId: string;
+  /**
+   * What the line is called, carried by the API so the cart can be read without
+   * going back to the catalogue for the names. Unlike an order line these are not
+   * snapshots - a cart is live, so a renamed product reads with its new name.
+   *
+   * All three are null only when the variant behind the line is gone, which is
+   * what the row falls back to "This item" for.
+   */
+  readonly productId: string | null;
+  readonly productName: string | null;
+  readonly sku: string | null;
   readonly quantity: number;
   readonly unitPrice: number;
   /** `quantity * unitPrice`, computed by the API rather than here. */

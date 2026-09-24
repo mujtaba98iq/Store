@@ -1,11 +1,20 @@
 import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { imageDeliveryUrl } from '@app/core/utils/image-delivery';
 import { BusyButton } from '@app/shared/directives/busy-button';
 import { ProductGallery } from '../../components/product-gallery/product-gallery';
 import { ProductDetailsStore } from '../../data-access/product-details-store';
 import { ProductVariant } from '../../models/product-variant.model';
 import { productImageUrls } from '../../utils/product-image';
+
+/**
+ * The stage is capped at `calc(100vh - 16rem)`, so it is around 800px tall on a
+ * 1080p screen. One width serves the stage, the rail and the full-screen view
+ * alike: they all name the same URL, so the picture is fetched once and the
+ * browser reuses it for the other two.
+ */
+const GALLERY_IMAGE_WIDTH = 1200;
 
 /**
  * One product, and the two choices that turn it into a cart line: which variant,
@@ -43,7 +52,9 @@ export class ProductDetails {
   /** Every picture the product has, primary first, for the gallery to show. */
   protected readonly images = computed<readonly string[]>(() => {
     const product = this.product();
-    return product ? productImageUrls(product) : [];
+    return product
+      ? productImageUrls(product).map((url) => imageDeliveryUrl(url, GALLERY_IMAGE_WIDTH))
+      : [];
   });
 
   protected readonly categoryName = computed(() => this.product()?.categories[0]?.name ?? '');

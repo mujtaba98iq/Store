@@ -17,11 +17,15 @@ import {
   Validators,
 } from '@angular/forms';
 import { Category } from '@app/core/models/interfaces/category';
+import { imageDeliveryUrl } from '@app/core/utils/image-delivery';
 import { BusyButton } from '@app/shared/directives/busy-button';
 import { ProductFields, ProductFormStore } from '../../data-access/product-form-store';
 import { Product } from '../../models/product.model';
 import { IMAGE_ACCEPT, MAX_IMAGE_SIZE_IN_MEGABYTES, imageFileError } from '../../utils/image-file';
 import { productImageUrl } from '../../utils/product-image';
+
+/** The form draws the current image as a small thumbnail beside the file picker. */
+const PREVIEW_IMAGE_WIDTH = 400;
 
 interface ProductFormControls {
   readonly name: FormControl<string>;
@@ -105,7 +109,9 @@ export class ProductForm implements OnInit {
       quantity: product.quantity,
     });
     this.selectedCategoryIds.set(product.categories.map((category) => category.id));
-    this.storedImageUrl.set(productImageUrl(product));
+    // Only ever drawn as a preview, so it is asked for at preview size rather
+    // than as the full upload behind it.
+    this.storedImageUrl.set(imageDeliveryUrl(productImageUrl(product), PREVIEW_IMAGE_WIDTH));
   }
 
   protected isChecked(categoryId: string): boolean {

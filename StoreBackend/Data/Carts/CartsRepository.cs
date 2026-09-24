@@ -121,9 +121,17 @@ public class CartsRepository(ApplicationDbContext dbContext) : ICartsRepository
     /// <summary>
     /// Removed lines are kept in the table for audit, so they are filtered out here instead:
     /// a cart must never hand back something the customer already took out of it.
+    ///
+    /// Each line is loaded with the variant it points at and that variant's product, so a
+    /// cart can be labelled from itself. Without them a client is left holding a row of ids
+    /// and has to go back to the catalogue to find out what any of them are called - which
+    /// costs a second request that grows with the catalogue rather than with the cart.
     /// </summary>
     private static IQueryable<Cart> WithItems(IQueryable<Cart> query)
     {
-        return query.Include(c => c.Items.Where(i => i.DeletedAt == null).OrderBy(i => i.CreatedAt));
+        return query
+            .Include(c => c.Items.Where(i => i.DeletedAt == null).OrderBy(i => i.CreatedAt))
+                .ThenInclude(i => i.ProductVariant)
+                    .ThenInclude(v => v!.Product);
     }
 }

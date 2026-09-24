@@ -1,12 +1,20 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthStore } from '@app/core/services/common/auth-store';
+import { imageDeliveryUrl } from '@app/core/utils/image-delivery';
 import { Modal } from '@app/shared/components/modal/modal';
 import { ProductCard } from '@app/shared/components/product-card/product-card';
 import { ProductForm } from '../../components/product-form/product-form';
 import { ProductsStore } from '../../data-access/products-store';
 import { Product } from '../../models/product.model';
 import { productImageUrl } from '../../utils/product-image';
+
+/**
+ * The catalogue lays its cards out at `minmax(14rem, 1fr)`, so a card's image
+ * band is rarely wider than 400px - this is that, doubled, so it still reads
+ * sharp on a dense screen without pulling the whole upload down.
+ */
+const CARD_IMAGE_WIDTH = 800;
 
 @Component({
   selector: 'app-products',
@@ -37,8 +45,27 @@ export class Products {
   protected readonly categoryList = this.store.categoryList;
   protected readonly filters = this.store.filters;
 
-  /** Uploaded image first, then the legacy imagePath. */
-  protected readonly imageFor = productImageUrl;
+  /**
+   * Uploaded image first, then the legacy imagePath - resolved once per page of
+   * products rather than once per card per render. `productImageUrl` copies and
+   * sorts the product's uploads to decide, and the template asks for every card's
+   * image on every change detection: once per keystroke in the search box, once
+   * per cart write, once per navigation. Keyed by id, so the template still reads
+   * it the same way.
+   */
+  private readonly imagesByProductId = computed(
+    () =>
+      new Map(
+        this.items().map((product) => [
+          product.id,
+          imageDeliveryUrl(productImageUrl(product), CARD_IMAGE_WIDTH),
+        ]),
+      ),
+  );
+
+  protected imageFor(product: Product): string {
+    return this.imagesByProductId().get(product.id) ?? '';
+  }
 
   protected readonly editing = signal<Product | null>(null);
   protected readonly isFormOpen = signal(false);

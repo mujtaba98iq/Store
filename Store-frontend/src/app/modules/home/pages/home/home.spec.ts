@@ -75,9 +75,12 @@ describe('Home', () => {
     expect(element.querySelector('.card__name')?.textContent?.trim()).toBe(
       'Radiance Renewal Serum',
     );
-    expect(element.querySelector('.card__media img')?.getAttribute('src')).toContain(
-      'res.cloudinary.com/lvkdjyco/image/upload/v1/store/serum.webp',
-    );
+    // Points at the product's own upload, asked for at the size the card draws it
+    // rather than as the full-size original behind it.
+    const src = element.querySelector('.card__media img')?.getAttribute('src');
+    expect(src).toContain('res.cloudinary.com/lvkdjyco/image/upload/');
+    expect(src).toContain('v1/store/serum.webp');
+    expect(src).toContain('f_auto,q_auto,c_limit,w_800');
   });
 
   it('opens the featured product rather than carting it, which needs a variant first', async () => {

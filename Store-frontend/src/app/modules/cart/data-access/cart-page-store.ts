@@ -1,8 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { CartItem } from '@app/core/models/interfaces/cart';
 import { CartStore, CartWrite } from '@app/core/services/common/cart-store';
-import { ApiCartVariantsLookupService } from '../api/product-variants';
-import { ProductVariant } from '../models/product-variant.model';
 
 /**
  * One row of the cart page: the line as the API holds it, plus what it takes to
@@ -12,7 +10,7 @@ export interface CartLine {
   readonly item: CartItem;
   /** What the row is called: the product's name, or its SKU when that is all there is. */
   readonly label: string;
-  /** Null while the lookup is still out, or if the variant behind the line is gone. */
+  /** Null when the variant behind the line is gone. */
   readonly sku: string | null;
   /** Where the row links back to. Null when the variant can no longer be resolved. */
   readonly productId: string | null;
@@ -28,18 +26,6 @@ export interface CartLine {
 @Injectable()
 export class CartPageStore {
   private readonly cart = inject(CartStore);
-  private readonly variantsApi = inject(ApiCartVariantsLookupService);
-
-  private readonly variantsResource = this.variantsApi.list();
-
-  // Reading value() on a failed resource rethrows, so gate every read.
-  private readonly variantsById = computed(() => {
-    const variants: readonly ProductVariant[] = this.variantsResource.hasValue()
-      ? (this.variantsResource.value()?.data ?? [])
-      : [];
-
-    return new Map(variants.map((variant) => [variant.id, variant]));
-  });
 
   readonly isLoading = computed(() => this.cart.isLoading());
   readonly errorMessage = this.cart.errorMessage;
@@ -53,21 +39,18 @@ export class CartPageStore {
   readonly isBusy = this.cart.isBusy;
 
   /**
-   * The lines, labelled. A line whose variant the lookup has not answered for yet -
-   * or cannot answer for at all - keeps its place and its price rather than being
-   * hidden: it is still in the cart and still being charged for.
+   * The lines, labelled. The API carries the name and SKU on the line itself, so
+   * there is nothing to look up and nothing to wait for - the rows read the moment
+   * the cart arrives. A line whose variant is gone keeps its place and its price
+   * rather than being hidden: it is still in the cart and still being charged for.
    */
   readonly lines = computed<readonly CartLine[]>(() =>
-    this.cart.items().map((item) => {
-      const variant = this.variantsById().get(item.productVariantId);
-
-      return {
-        item,
-        label: variant?.productName ?? variant?.sku ?? 'This item',
-        sku: variant?.sku ?? null,
-        productId: variant?.productId ?? null,
-      };
-    }),
+    this.cart.items().map((item) => ({
+      item,
+      label: item.productName ?? item.sku ?? 'This item',
+      sku: item.sku,
+      productId: item.productId,
+    })),
   );
 
   /**
@@ -151,6 +134,5 @@ export class CartPageStore {
 
   reload(): void {
     this.cart.load();
-    this.variantsResource.reload();
   }
 }

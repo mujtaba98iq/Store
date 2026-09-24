@@ -3,11 +3,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { errorInterceptor } from '@app/core/interceptors/error-interceptor';
-import { PaginatedResult } from '@app/core/models/interfaces/api-response';
 import { Cart as CartModel, CartItem } from '@app/core/models/interfaces/cart';
 import { AuthStore } from '@app/core/services/common/auth-store';
 import { ToastService } from '@app/core/services/common/toast';
-import { ProductVariant } from '../../models/product-variant.model';
 import { Cart } from './cart';
 
 const EMAIL_CLAIM = 'http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress';
@@ -29,6 +27,10 @@ function item(overrides: Partial<CartItem> = {}): CartItem {
     id: 'ci1',
     cartId: 'c1',
     productVariantId: 'v1',
+    // The API labels the line itself, so there is no lookup to answer here.
+    productId: 'p1',
+    productName: 'Radiance Renewal Serum',
+    sku: 'GLOW-SER-30',
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: null,
     ...overrides,
@@ -50,20 +52,6 @@ function cart(items: readonly CartItem[]): CartModel {
     createdById: 'u1',
     updatedById: null,
   };
-}
-
-function variant(overrides: Partial<ProductVariant> = {}): ProductVariant {
-  return {
-    id: 'v1',
-    productId: 'p1',
-    productName: 'Radiance Renewal Serum',
-    sku: 'GLOW-SER-30',
-    ...overrides,
-  };
-}
-
-function page<T>(data: readonly T[], totalCount = data.length): PaginatedResult<T> {
-  return { totalCount, data };
 }
 
 describe('Cart', () => {
@@ -103,21 +91,11 @@ describe('Cart', () => {
     return http.match((request) => request.url === url && (!method || request.method === method));
   };
 
-  /** Answers the lookup that labels the lines. */
-  const flushVariants = async (variants: readonly ProductVariant[] = [variant()]) => {
-    pendingRequests('/api/productvariants').forEach((request) => request.flush(page(variants)));
-    await render();
-  };
-
   /** Answers the pending cart read and re-renders with the result. */
-  const flushCart = async (
-    result: CartModel,
-    variants: readonly ProductVariant[] = [variant()],
-  ) => {
+  const flushCart = async (result: CartModel) => {
     const latest = pendingRequests('/api/carts/me', 'GET').at(-1);
     latest?.flush(result);
     await render();
-    await flushVariants(variants);
     return latest;
   };
 
@@ -150,14 +128,31 @@ describe('Cart', () => {
     localStorage.clear();
   });
 
-  it('lists the lines the API returns, labelled by their variant', async () => {
+  it('lists the lines the API returns, labelled from the line itself', async () => {
     await flushCart(
-      cart([item(), item({ id: 'ci2', productVariantId: 'v2', quantity: 1, unitPrice: 32 })]),
-      [variant(), variant({ id: 'v2', productName: 'Gentle Milk Cleanser', sku: 'MILK-CLN-150' })],
+      cart([
+        item(),
+        item({
+          id: 'ci2',
+          productVariantId: 'v2',
+          productName: 'Gentle Milk Cleanser',
+          sku: 'MILK-CLN-150',
+          quantity: 1,
+          unitPrice: 32,
+        }),
+      ]),
     );
 
     expect(lineNames()).toEqual(['Radiance Renewal Serum', 'Gentle Milk Cleanser']);
     expect(element.querySelectorAll('.line__sku')[0].textContent?.trim()).toBe('GLOW-SER-30');
+  });
+
+  /** The whole point of carrying the labels on the line: one request, not two. */
+  it('reads the cart without a second request to the catalogue', async () => {
+    await flushCart(cart([item()]));
+
+    expect(http.match((request) => request.url.includes('productvariants')).length).toBe(0);
+    expect(lineNames()).toEqual(['Radiance Renewal Serum']);
   });
 
   it('counts units rather than lines, and shows the total the API worked out', async () => {
@@ -236,8 +231,10 @@ describe('Cart', () => {
     expect(element.querySelector('.empty__title')?.textContent).toContain('Your cart is empty');
   });
 
-  it('keeps a line whose variant the lookup cannot name, price and all', async () => {
-    await flushCart(cart([item({ productVariantId: 'gone' })]), []);
+  it('keeps a line whose variant is gone, price and all', async () => {
+    await flushCart(
+      cart([item({ productVariantId: 'gone', productId: null, productName: null, sku: null })]),
+    );
 
     expect(lineNames()).toEqual(['This item']);
     expect(element.querySelector('.line__sku--missing')).not.toBeNull();
@@ -249,7 +246,6 @@ describe('Cart', () => {
       .at(-1)
       ?.flush('Nope', { status: 500, statusText: 'Server Error' });
     await render();
-    await flushVariants();
 
     expect(element.querySelector('.notice__title')?.textContent).toBeTruthy();
 
@@ -258,7 +254,6 @@ describe('Cart', () => {
     expect(retried).toBeDefined();
     retried?.flush(cart([item()]));
     await render();
-    await flushVariants();
 
     expect(lineNames()).toEqual(['Radiance Renewal Serum']);
   });
