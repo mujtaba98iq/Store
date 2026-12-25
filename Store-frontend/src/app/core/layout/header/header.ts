@@ -12,6 +12,8 @@ interface NavItem {
   readonly activeClass: string;
   /** Links behind the admin guard, hidden from everyone who cannot follow them. */
   readonly adminOnly?: boolean;
+  /** Links behind the auth guard, hidden from visitors who are signed out. */
+  readonly signedInOnly?: boolean;
 }
 
 @Component({
@@ -56,6 +58,7 @@ export class Header {
   // Concept and Contact are still sections of the landing page.
   private readonly allNavItems = signal<readonly NavItem[]>([
     { label: 'Products', link: '/products', activeClass: 'nav__link--active' },
+    { label: 'Orders', link: '/orders', activeClass: 'nav__link--active', signedInOnly: true },
     {
       label: 'Categories',
       link: '/categories',
@@ -63,6 +66,7 @@ export class Header {
       adminOnly: true,
     },
     {
+      
       label: 'Variants',
       link: '/product-variants',
       activeClass: 'nav__link--active',
@@ -84,9 +88,15 @@ export class Header {
     { label: 'Contact Us', link: '/', fragment: 'contact', activeClass: '' },
   ]);
 
-  protected readonly navItems = computed(() =>
-    this.allNavItems().filter((item) => !item.adminOnly || this.auth.isAdmin()),
+protected readonly navItems = computed(() => {
+  debugger;
+
+  return this.allNavItems().filter(
+    item =>
+      (!item.adminOnly || this.auth.isAdmin()) &&
+      (!item.signedInOnly || this.isSignedIn()),
   );
+});
 
   protected signOut(): void {
     this.session.signOut();

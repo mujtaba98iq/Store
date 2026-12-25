@@ -1,0 +1,106 @@
+<section class="orders">
+  <div class="page__intro">
+    <p class="page__eyebrow">Your account</p>
+    <h1 class="page__title">My Orders</h1>
+    <p class="page__lede" aria-live="polite">
+      @if (isLoading() && !isLoaded()) {
+        Fetching your orders…
+      } @else if (status() && isLoaded()) {
+        {{ totalCount() }} {{ status().toLowerCase() }}
+        {{ totalCount() === 1 ? 'order' : 'orders' }}.
+      } @else if (isLoaded()) {
+        {{ totalCount() }} {{ totalCount() === 1 ? 'order' : 'orders' }} so far, newest first.
+      }
+    </p>
+  </div>
+
+  <div class="page__body">
+    <div class="toolbar orders__toolbar">
+      <div class="toolbar__filters" role="group" aria-label="Filter by status">
+        <span class="toolbar__legend">Status</span>
+        @for (option of statusFilters; track option.value) {
+          <button
+            class="pill"
+            type="button"
+            [class.pill--active]="status() === option.value"
+            [attr.aria-pressed]="status() === option.value"
+            (click)="selectStatus(option.value)"
+          >
+            {{ option.label }}
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (errorMessage()) {
+      <div class="notice" role="alert">
+        <p>{{ errorMessage() }}</p>
+        <button class="btn btn--light" type="button" (click)="retry()">Try again</button>
+      </div>
+    } @else if (isLoading() && !isLoaded()) {
+      <div class="skeletons" aria-hidden="true">
+        @for (placeholder of [1, 2, 3]; track placeholder) {
+          <div class="skeleton"></div>
+        }
+      </div>
+    } @else if (cards().length) {
+      <ul class="order-list" role="list">
+        @for (card of cards(); track card.order.id) {
+          <li class="order-card card">
+            <div class="order-card__head">
+              <div>
+                <h2 class="order-card__number code">{{ card.order.orderNumber }}</h2>
+                <p class="order-card__date">
+                  <time [attr.datetime]="card.order.createdAt">
+                    {{ card.order.createdAt | date: 'MMM d, y' }}
+                  </time>
+                </p>
+              </div>
+              <app-order-status [status]="card.order.status" />
+            </div>
+
+            <p class="order-card__preview">{{ card.itemsPreview }}</p>
+
+            <div class="order-card__foot">
+              <p class="order-card__meta">
+                {{ card.unitCount }} {{ card.unitCount === 1 ? 'item' : 'items' }}
+                <span class="order-card__total amount">
+                  {{ card.order.totalAmount | currency: 'USD' }}
+                </span>
+              </p>
+              <a
+                class="btn btn--sm btn--light"
+                [routerLink]="['/orders', card.order.id]"
+                [attr.aria-label]="'View order ' + card.order.orderNumber"
+              >
+                View order
+              </a>
+            </div>
+          </li>
+        }
+      </ul>
+
+      @if (totalPages() > 1) {
+        <app-pager
+          label="Order pages"
+          [page]="page()"
+          [totalPages]="totalPages()"
+          (pageChange)="goToPage($event)"
+        />
+      }
+    } @else if (status()) {
+      <div class="empty">
+        <p class="empty__title">No {{ status().toLowerCase() }} orders.</p>
+        <button class="btn btn--light" type="button" (click)="selectStatus('')">
+          Show all orders
+        </button>
+      </div>
+    } @else {
+      <div class="empty">
+        <p class="empty__title">You have not placed an order yet.</p>
+        <p class="empty__body">Once you check out, every order lands here with its status.</p>
+        <a class="btn btn--dark" routerLink="/products">Shop the collection</a>
+      </div>
+    }
+  </div>
+</section>

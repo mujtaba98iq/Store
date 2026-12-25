@@ -129,6 +129,15 @@ describe('ProductVariants', () => {
     expect(request?.request.params.has('IsActive')).toBe(false);
   });
 
+  it('loads the first page once, not again when the search debounce settles', async () => {
+    await flushList(page([variant()]));
+
+    // Nothing has been typed, so the debounce's first emission changes nothing.
+    await new Promise((resolve) => setTimeout(resolve, 350));
+
+    expect(pendingRequests('GET')).toHaveLength(0);
+  });
+
   it('sends the typed term as the Sku filter', async () => {
     await flushList(page([variant()]));
 

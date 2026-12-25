@@ -252,6 +252,13 @@
   margin-top: 0.25rem;
 }
 
+/* A quantity change is still being written, so the cart checkout would read
+   might not be the one on screen. */
+.summary__checkout--disabled {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
 .summary__clear {
   justify-self: center;
 }

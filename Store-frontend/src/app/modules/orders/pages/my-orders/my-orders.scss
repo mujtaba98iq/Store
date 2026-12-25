@@ -1,0 +1,68 @@
+@use '../../../../shared/styles/page';
+
+.orders__toolbar {
+  margin-bottom: clamp(1rem, 2.5vw, 1.5rem);
+}
+
+.order-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.order-card {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.order-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.order-card__number {
+  font-size: clamp(1rem, 2vw, 1.125rem);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.order-card__date {
+  margin-top: 0.2rem;
+  color: var(--STOR-ink-soft);
+  font-size: 0.875rem;
+}
+
+.order-card__preview {
+  color: var(--STOR-ink-soft);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.order-card__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--STOR-line);
+}
+
+.order-card__meta {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  color: var(--STOR-ink-soft);
+  font-size: 0.9375rem;
+}
+
+.order-card__total {
+  color: var(--STOR-ink);
+  font-family: var(--font-display);
+  font-size: clamp(1.05rem, 2vw, 1.25rem);
+}

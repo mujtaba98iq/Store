@@ -19,6 +19,7 @@ import { ProductVariant } from '../../models/product-variant.model';
 export class ProductVariants {
   private readonly store = inject(ProductVariantsStore);
 
+
   // The listing state lives in the store; the page only renders it.
   protected readonly statusFilters = this.store.statusFilters;
   protected readonly sortOptions = this.store.sortOptions;
@@ -52,10 +53,13 @@ export class ProductVariants {
 
   /** The product behind a variant can be gone; there is nothing else to show. */
   protected productLabel(variant: ProductVariant): string {
+
     return variant.productName ?? 'Product removed';
   }
 
   protected onSearch(event: Event): void {
+      debugger;
+    console.log('search', (event.target as HTMLInputElement).value);
     this.store.setSearch((event.target as HTMLInputElement).value);
   }
 
@@ -84,6 +88,7 @@ export class ProductVariants {
   }
 
   protected retry(): void {
+  debugger;
     this.store.reload();
   }
 

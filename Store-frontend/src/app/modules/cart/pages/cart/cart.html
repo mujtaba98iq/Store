@@ -122,6 +122,14 @@
           <p class="summary__note">
             Delivery is worked out at checkout. Line prices are held from when each was added.
           </p>
+          <a
+            class="btn btn--dark summary__continue"
+            routerLink="/checkout"
+            [class.summary__checkout--disabled]="isBusy()"
+            [attr.aria-disabled]="isBusy() ? 'true' : null"
+            [attr.tabindex]="isBusy() ? -1 : null"
+            >Checkout</a
+          >
           <a class="btn btn--light summary__continue" routerLink="/products">Continue shopping</a>
           <button
             class="link-btn link-btn--danger summary__clear"

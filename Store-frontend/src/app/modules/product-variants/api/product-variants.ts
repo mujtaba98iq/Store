@@ -66,7 +66,7 @@ export class ApiProductVariantsService {
         params: toParams(query()),
         context: errorNotification(ErrorNotification.Silent),
       }),
-      { injector: this.injector },
+      // { injector: this.injector },
     );
   }
 

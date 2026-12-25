@@ -1,0 +1,211 @@
+@use '../../../../shared/styles/page';
+
+.back-link {
+  display: inline-block;
+  margin-bottom: clamp(0.75rem, 2vw, 1.25rem);
+  color: var(--STOR-ink-soft);
+  font-size: 0.875rem;
+}
+
+.back-link:hover,
+.link:hover {
+  color: var(--STOR-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.layout,
+.layout__main {
+  display: grid;
+  gap: clamp(1rem, 2.5vw, 1.5rem);
+}
+
+/* The summary moves alongside the form once there is room for both, and stays
+   in view while the shopper fills the address in. */
+@media (min-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    align-items: start;
+  }
+
+  .layout__side {
+    position: sticky;
+    top: 1.5rem;
+  }
+}
+
+.skeleton--short {
+  height: 5rem;
+}
+
+.choices {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--STOR-line);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 0.2s ease;
+}
+
+.choice input {
+  margin-top: 0.25rem;
+  accent-color: var(--STOR-ink);
+}
+
+.choice--selected {
+  border-color: var(--STOR-ink);
+  background: #fbf8f4;
+}
+
+.choice__body {
+  display: grid;
+  gap: 0.15rem;
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.choice__phone {
+  color: var(--STOR-ink-soft);
+  font-size: 0.8125rem;
+}
+
+.chosen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.address {
+  display: grid;
+  gap: 0.2rem;
+  font-style: normal;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.address__name {
+  font-weight: 600;
+}
+
+.notice--compact {
+  gap: 0.25rem;
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+}
+
+.items {
+  display: grid;
+  margin: 0 0 0.9rem;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding-block: 0.7rem;
+}
+
+.item + .item {
+  border-top: 1px solid var(--STOR-line);
+}
+
+.item:first-child {
+  padding-top: 0;
+}
+
+.item__head {
+  min-width: 0;
+}
+
+.item__name {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.item__sku,
+.item__unit {
+  color: var(--STOR-ink-soft);
+  font-size: 0.8125rem;
+}
+
+.item__total {
+  text-align: end;
+}
+
+.link {
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.payment {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.payment span {
+  color: var(--STOR-ink-soft);
+  font-size: 0.875rem;
+}
+
+.summary {
+  display: grid;
+  gap: 0.75rem;
+  padding: clamp(1.1rem, 2.5vw, 1.5rem);
+  background: var(--STOR-cream);
+  border-radius: var(--radius-card);
+}
+
+.summary__title {
+  font-family: var(--font-display);
+  font-size: clamp(1.1rem, 2.2vw, 1.35rem);
+  font-weight: 500;
+}
+
+.summary__rows {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.summary__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.summary__row dd {
+  margin: 0;
+}
+
+.summary__row--total {
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--STOR-line);
+  font-family: var(--font-display);
+  font-size: clamp(1.1rem, 2.2vw, 1.35rem);
+}
+
+.summary__note {
+  color: var(--STOR-ink-soft);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.place-order {
+  width: 100%;
+}

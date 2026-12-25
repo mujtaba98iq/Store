@@ -302,6 +302,9 @@
 
   .gallery__zoom:hover .gallery__image {
     transform: none;
+    color: red;
+    size: 100px;
+
   }
 
   .lightbox {

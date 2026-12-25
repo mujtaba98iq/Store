@@ -1,0 +1,117 @@
+/*
+ * What the order and checkout pages share with each other and with the cart: the cream intro
+ * band, the body gutter, and the three states a page can be in before it has
+ * anything to show - loading, failed, and empty.
+ */
+
+:host {
+  /* Matches the header's horizontal padding so the page aligns with the brand. */
+  --page-x: clamp(1.1rem, 3vw, 2.25rem);
+
+  display: block;
+}
+
+.page__intro {
+  padding: clamp(1.5rem, 4vw, 3rem) var(--page-x) clamp(1.75rem, 4vw, 3rem);
+  background:
+    radial-gradient(120% 90% at 82% 0%, rgb(255 255 255 / 55%) 0%, rgb(255 255 255 / 0%) 62%),
+    linear-gradient(160deg, var(--STOR-cream) 0%, var(--STOR-cream-deep) 100%);
+}
+
+.page__eyebrow {
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--STOR-ink-soft);
+}
+
+.page__title {
+  margin-top: clamp(0.75rem, 1.5vw, 1.25rem);
+  font-family: var(--font-display);
+  font-size: clamp(1.9rem, 4.5vw, 3.25rem);
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.page__lede {
+  max-width: 52ch;
+  margin-top: 0.75rem;
+  color: var(--STOR-ink-soft);
+  font-size: clamp(0.9375rem, 1.2vw, 1.0625rem);
+}
+
+.page__body {
+  padding: clamp(1.5rem, 3vw, 2.5rem) var(--page-x) clamp(3rem, 6vw, 5rem);
+}
+
+.card {
+  padding: clamp(1rem, 2.2vw, 1.4rem);
+  background: var(--STOR-surface);
+  border: 1px solid var(--STOR-line);
+  border-radius: var(--radius-card);
+}
+
+.card__title {
+  margin-bottom: 0.9rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--STOR-line);
+  font-family: var(--font-display);
+  font-size: clamp(1.05rem, 2vw, 1.25rem);
+  font-weight: 500;
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  padding: clamp(2.5rem, 6vw, 4.5rem) 1.5rem;
+  background: var(--STOR-cream);
+  border-radius: var(--radius-card);
+  text-align: center;
+}
+
+.empty__title {
+  font-family: var(--font-display);
+  font-size: clamp(1.1rem, 2.4vw, 1.5rem);
+}
+
+.empty__body {
+  max-width: 44ch;
+  color: var(--STOR-ink-soft);
+}
+
+.notice {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  color: #7c2016;
+  background: rgba(150, 40, 30, 0.06);
+  border: 1px solid rgba(150, 40, 30, 0.22);
+  border-radius: var(--radius-card);
+}
+
+.skeletons {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.skeleton {
+  height: 7rem;
+  background: linear-gradient(180deg, #f3ede4 0%, #e9e0d3 100%);
+  border-radius: var(--radius-card);
+}
+
+/* A SKU or an order number is a code, so it is set as one - scanned, not read. */
+.code {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  letter-spacing: 0.02em;
+}
+
+.amount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

@@ -40,6 +40,32 @@ export const routes: Routes = [
     loadComponent: () => import('./modules/cart/pages/cart/cart').then((m) => m.Cart),
   },
   {
+    // Checks out the caller's own cart, which the API finds by the token.
+    path: 'checkout',
+    title: 'STOR — Checkout',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./modules/checkout/pages/checkout/checkout').then((m) => m.Checkout),
+  },
+  {
+    // The API reads whose orders these are from the token, so like the cart there
+    // is nothing to show a visitor without one.
+    path: 'orders',
+    title: 'STOR — My Orders',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./modules/orders/pages/my-orders/my-orders').then((m) => m.MyOrders),
+  },
+  {
+    // The API refuses someone else's order with a 403, which the page reports as
+    // not found - so a guessed id learns nothing.
+    path: 'orders/:id',
+    title: 'STOR — Order',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./modules/orders/pages/order-details/order-details').then((m) => m.OrderDetails),
+  },
+  {
     // Every control on this page is an admin one, so the whole route is guarded.
     path: 'categories',
     title: 'STOR — Categories',

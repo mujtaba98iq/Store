@@ -1,0 +1,176 @@
+<section class="checkout">
+  <div class="page__intro">
+    <a class="back-link" routerLink="/cart">← Back to cart</a>
+    <p class="page__eyebrow">Almost there</p>
+    <h1 class="page__title">Checkout</h1>
+    <p class="page__lede">Check where it is going, then place your order.</p>
+  </div>
+
+  <div class="page__body">
+    @if (cartError()) {
+      <div class="notice" role="alert">
+        <p>{{ cartError() }}</p>
+        <a class="btn btn--light" routerLink="/cart">Back to cart</a>
+      </div>
+    } @else if (!isCartLoaded()) {
+      <div class="skeletons" aria-hidden="true">
+        @for (placeholder of [1, 2]; track placeholder) {
+          <div class="skeleton"></div>
+        }
+      </div>
+    } @else if (isCartEmpty()) {
+      <div class="empty">
+        <p class="empty__title">There is nothing to check out.</p>
+        <p class="empty__body">Your cart is empty. Add something first, then come back here.</p>
+        <a class="btn btn--dark" routerLink="/products">Shop the collection</a>
+      </div>
+    } @else {
+      <div class="layout">
+        <div class="layout__main">
+          <div class="card" aria-labelledby="shipping-title">
+            <h2 class="card__title" id="shipping-title">Shipping address</h2>
+
+            @if (isLoadingAddresses() && !savedAddresses().length) {
+              <div class="skeleton skeleton--short" aria-hidden="true"></div>
+            } @else {
+              @if (savedAddresses().length && (isChoosingAddress() || usesNewAddress())) {
+                <div class="choices" role="radiogroup" aria-label="Choose a shipping address">
+                  @for (option of savedAddresses(); track option.key) {
+                    <label
+                      class="choice"
+                      [class.choice--selected]="selectedAddressKey() === option.key"
+                    >
+                      <input
+                        type="radio"
+                        name="shipping-address"
+                        [checked]="selectedAddressKey() === option.key"
+                        (change)="chooseAddress(option.key)"
+                      />
+                      <span class="choice__body">
+                        <strong>{{ option.address.fullName }}</strong>
+                        <span>
+                          {{ option.address.city
+                          }}{{ option.address.area ? ', ' + option.address.area : '' }}, Street
+                          {{ option.address.street }}, Building {{ option.address.building }}
+                        </span>
+                        <span class="choice__phone code">{{ option.address.phoneNumber }}</span>
+                      </span>
+                    </label>
+                  }
+                  <label class="choice" [class.choice--selected]="usesNewAddress()">
+                    <input
+                      type="radio"
+                      name="shipping-address"
+                      [checked]="usesNewAddress()"
+                      (change)="chooseAddress(NEW_ADDRESS)"
+                    />
+                    <span class="choice__body"><strong>A new address</strong></span>
+                  </label>
+                </div>
+              }
+
+              @if (usesNewAddress()) {
+                <app-address-form
+                  [group]="addressForm"
+                  [submitted]="submitted()"
+                  [serverFields]="serverFields()"
+                />
+              } @else if (!isChoosingAddress() && selectedAddress(); as address) {
+                <div class="chosen">
+                  <address class="address">
+                    <strong class="address__name">{{ address.fullName }}</strong>
+                    <span class="code">{{ address.phoneNumber }}</span>
+                    <span>{{ address.city }}, {{ address.country }}</span>
+                    @if (address.area) {
+                      <span>Area: {{ address.area }}</span>
+                    }
+                    <span>Street: {{ address.street }}, Building: {{ address.building }}</span>
+                  </address>
+                  <button class="btn btn--sm btn--light" type="button" (click)="changeAddress()">
+                    Change address
+                  </button>
+                </div>
+              }
+
+              @if (savedAddressErrors().length) {
+                <div class="notice notice--compact" role="alert">
+                  @for (message of savedAddressErrors(); track message) {
+                    <p>{{ message }}</p>
+                  }
+                </div>
+              }
+            }
+          </div>
+
+          <div class="card">
+            <h2 class="card__title">Your items</h2>
+            <ul class="items" role="list">
+              @for (item of items(); track item.id) {
+                <li class="item">
+                  <div class="item__head">
+                    <p class="item__name">{{ item.productName ?? item.sku ?? 'This item' }}</p>
+                    @if (item.sku) {
+                      <p class="item__sku code">{{ item.sku }}</p>
+                    }
+                  </div>
+                  <p class="item__unit amount">
+                    {{ item.unitPrice | currency: 'USD' }} × {{ item.quantity }}
+                  </p>
+                  <p class="item__total amount">{{ item.subtotal | currency: 'USD' }}</p>
+                </li>
+              }
+            </ul>
+            <a class="link" routerLink="/cart">Edit cart</a>
+          </div>
+
+          <div class="card">
+            <h2 class="card__title">Payment</h2>
+            <p class="payment">
+              <strong>Cash on delivery</strong>
+              <span>Pay the courier when your order arrives.</span>
+            </p>
+          </div>
+        </div>
+
+        <aside class="layout__side">
+          <div class="summary" aria-label="Order summary">
+            <h2 class="summary__title">Order summary</h2>
+            <dl class="summary__rows">
+              <div class="summary__row">
+                <dt>Subtotal ({{ unitCount() }} {{ unitCount() === 1 ? 'item' : 'items' }})</dt>
+                <dd class="amount">{{ subtotal() | currency: 'USD' }}</dd>
+              </div>
+              <div class="summary__row">
+                <dt>Shipping</dt>
+                <dd class="amount">
+                  @if (shippingAmount > 0) {
+                    {{ shippingAmount | currency: 'USD' }}
+                  } @else {
+                    Free
+                  }
+                </dd>
+              </div>
+              <div class="summary__row summary__row--total">
+                <dt>Total</dt>
+                <dd class="amount">{{ total() | currency: 'USD' }}</dd>
+              </div>
+            </dl>
+            <button
+              class="btn btn--dark place-order"
+              type="button"
+              [appBusy]="isPlacing()"
+              [appBusyDisabled]="!canPlaceOrder()"
+              (click)="placeOrder()"
+            >
+              Place order
+            </button>
+            <p class="summary__note">
+              Items are held for you as soon as the order is placed. You can cancel it any time
+              before it ships.
+            </p>
+          </div>
+        </aside>
+      </div>
+    }
+  </div>
+</section>

@@ -120,7 +120,9 @@ export class ProductVariantsStore {
       debounceTime(SEARCH_DEBOUNCE_MS),
       distinctUntilChanged(sameTypedFilters),
     ),
-    { initialValue: NO_TYPED_FILTERS },
+    // `equal` matters: the first debounced emission is a fresh `{ sku: "", barcode: "" }`,
+    // and without it that new reference alone would refetch the page just loaded.
+    { initialValue: NO_TYPED_FILTERS, equal: sameTypedFilters },
   );
 
   /** The chosen product, or empty for every product. */
