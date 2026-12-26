@@ -21,19 +21,9 @@ public class CartsRepository(ApplicationDbContext dbContext) : ICartsRepository
 
         query = ApplyFilters(query, cartFilters);
         query = ApplyOrdering(query, cartFilters);
-        query = ApplyPagination(query, cartFilters);
+        query = query.Paginate(cartFilters);
 
         return await query.ToListAsync();
-    }
-
-    private static IQueryable<Cart> ApplyPagination(IQueryable<Cart> query, CartFilters cartFilters)
-    {
-        var page = cartFilters.Page <= 0 ? 1 : cartFilters.Page;
-        var pageSize = cartFilters.PageSize <= 0 ? 10 : cartFilters.PageSize;
-
-        var skip = (page - 1) * pageSize;
-
-        return query.Skip(skip).Take(pageSize);
     }
 
     private static IQueryable<Cart> ApplyOrdering(IQueryable<Cart> query, CartFilters cartFilters)

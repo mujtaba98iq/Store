@@ -17,13 +17,14 @@ import { ToastService } from '@app/core/services/common/toast';
     'aria-label': 'Notifications',
   },
   template: `
-    <ol class="stack" aria-live="polite" aria-relevant="additions text">
+    <ol class="stack" aria-live="polite">
       @for (toast of toasts(); track toast.id) {
         <!--
           The countdown is held on the toast itself rather than on the host: the
           host is click-through so the page underneath stays usable, which leaves
           the toasts the only elements the pointer can actually land on.
         -->
+        <!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus -- Escape bubbles up from the focusable dismiss button; the toast itself is not a control. -->
         <li
           class="toast"
           [class]="modifiersFor(toast)"

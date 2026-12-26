@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 
@@ -13,8 +14,14 @@ public static class AuthConfigurations
             options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
             options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
         })
-         .AddJwtBearer(options =>
+         .AddJwtBearer();
+
+        // Configured from the same JwtSettings the tokens are issued with.
+        builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+         .Configure<IOptions<JwtSettings>>((options, jwtSettings) =>
          {
+             var settings = jwtSettings.Value;
+
              options.MapInboundClaims = false;
              options.TokenValidationParameters = new TokenValidationParameters
              {
@@ -23,11 +30,11 @@ public static class AuthConfigurations
                  ValidateLifetime = true,
                  ValidateIssuerSigningKey = true,
 
-                 ValidIssuer = builder.Configuration["Jwt:Issuer"],
-                 ValidAudience = builder.Configuration["Jwt:Audience"],
+                 ValidIssuer = settings.Issuer,
+                 ValidAudience = settings.Audience,
 
                  IssuerSigningKey = new SymmetricSecurityKey(
-                     Encoding.UTF8.GetBytes(builder.Configuration["Jwt:SecretKey"])
+                     Encoding.UTF8.GetBytes(settings.SecretKey)
                  ),
                  RoleClaimType = "role",
              };

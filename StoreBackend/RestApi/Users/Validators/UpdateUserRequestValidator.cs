@@ -1,3 +1,4 @@
+using Domain.Users;
 using FluentValidation;
 using UseValidatorExtension.FluentValidation;
 
@@ -16,5 +17,10 @@ public class UpdateUserRequestValidator : BaseValidator<UpdateUserRequest>
             .MinimumLength(6)
             .When(x => !string.IsNullOrEmpty(x.Password))
             .WithMessage("Password must be at least 6 characters long.");
+
+        RuleFor(x => x.Role)
+            .Must(Roles.IsValid)
+            .When(x => x.Role != null)
+            .WithMessage("Role must be User or Admin.");
     }
 }

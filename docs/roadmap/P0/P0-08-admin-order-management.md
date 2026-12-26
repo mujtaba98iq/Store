@@ -1,16 +1,16 @@
 # P0-08: Give staff an order management screen
 
-> **Parent:** STORE-P0-008 · **Children:** 4 · **Status:** In progress · **Launch gate:** Yes
+> **Parent:** STORE-P0-008 · **Children:** 4 · **Status:** IN PROGRESS · **Launch gate:** Yes
 > Basis: `main` at `91741dc` (= `origin/main`, the owner's commit of the formerly staged changes; line numbers are unchanged), inspected 2026-12-26. Markers: ✅ Confirmed · 🔶 Assumption · ⚠ Decision · 🔒 Approval (see [README](README.md)).
 
 ## Child tasks at a glance
 
 | ID | Title | Type | Status | Hard dependencies | Gate | Approval |
 |---|---|---|---|---|---|---|
-| STORE-P0-008-01 | Admin orders list page | Frontend | Review passed; awaiting owner approval | — | Yes | — |
-| STORE-P0-008-02 | Return the allowed next statuses with each order | Backend | Blocked by decision | 009-01 | Yes | — |
-| STORE-P0-008-03 | Admin order details with status actions | Frontend | Blocked by decision | 008-02 | Yes | — |
-| STORE-P0-008-04 | Enter shipment tracking from the order screen | Frontend | Blocked by decision | 008-03 (soft: 009-04) | No | — |
+| STORE-P0-008-01 | Admin orders list page | Frontend | APPROVED (owner-approved, committed `31e0ada`) | — | Yes | — |
+| STORE-P0-008-02 | Return the allowed next statuses with each order | Backend | BLOCKED: D5 open parts | 009-01 | Yes | — |
+| STORE-P0-008-03 | Admin order details with status actions | Frontend | BLOCKED: after 008-02 | 008-02 | Yes | — |
+| STORE-P0-008-04 | Enter shipment tracking from the order screen | Frontend | BLOCKED: after 008-03 | 008-03 (soft: 009-04) | No | — |
 
 ## STORE-P0-008: Give staff an order management screen
 
@@ -20,7 +20,7 @@
 | Title | Give staff an order management screen |
 | Priority | P0 · launch gate |
 | Type | Frontend |
-| Status | In progress |
+| Status | IN PROGRESS |
 | Approval | — (the actions follow the lifecycle rules confirmed in D5, task 009-01) |
 
 ### Problem description
@@ -32,9 +32,9 @@ Until this exists, staff can work orders only by calling the API by hand, for ex
 ### Current implementation
 
 Backend (ready):
-- ✅ `GET /api/orders` is Admin-only ([OrdersController.cs:17-24](../../../StoreBackend/RestApi/Orders/Controllers/OrdersController.cs#L17-L24)). Filters: `OrderId`, `UserId`, `OrderNumber`, `Status`, `CreatedFrom`, `CreatedTo`, `MinTotalAmount`, `MaxTotalAmount`, `OrderBy` ([OrderFilters.cs:5-22](../../../StoreBackend/Domain/Orders/DTOs/OrderFilters.cs#L5-L22)), plus `Page`, `PageSize` and `OrderByDirection` from `ListingOptions` ([ListingOptions.cs:4-8](../../../StoreBackend/Sheard/Type/ListingOptions.cs#L4-L8)). Sort keys: `CreatedAt`, `UpdatedAt`, `TotalAmount`, `Status` ([OrderOrderBy.cs:3-9](../../../StoreBackend/Domain/Orders/DTOs/OrderOrderBy.cs#L3-L9)).
-- ✅ Each listed order comes with its lines, address, payments and shipment ([OrdersRepository.cs:152-165](../../../StoreBackend/Data/Orders/OrdersRepository.cs#L152-L165)). The response has `userId` but no customer name or username ([OrderResponse.cs:6-57](../../../StoreBackend/RestApi/Orders/DTOs/Responses/OrderResponse.cs#L6-L57)). The address snapshot does carry the recipient's `fullName` and `phoneNumber`.
-- ✅ `OrderNumber` is an exact-match filter ([OrdersRepository.cs:78-80](../../../StoreBackend/Data/Orders/OrdersRepository.cs#L78-L80)).
+- ✅ `GET /api/orders` is Admin-only ([OrdersController.cs:17-24](../../../StoreBackend/RestApi/Orders/Controllers/OrdersController.cs#L17-L24)). Filters: `OrderId`, `UserId`, `OrderNumber`, `Status`, `CreatedFrom`, `CreatedTo`, `MinTotalAmount`, `MaxTotalAmount`, `OrderBy` ([OrderFilters.cs:5-22](../../../StoreBackend/Domain/Orders/DTOs/OrderFilters.cs#L5-L22)), plus `Page`, `PageSize` and `OrderByDirection` from `ListingOptions` ([ListingOptions.cs:4-26](../../../StoreBackend/Sheard/Type/ListingOptions.cs#L4-L26)). Sort keys: `CreatedAt`, `UpdatedAt`, `TotalAmount`, `Status` ([OrderOrderBy.cs:3-9](../../../StoreBackend/Domain/Orders/DTOs/OrderOrderBy.cs#L3-L9)).
+- ✅ Each listed order comes with its lines, address, payments and shipment ([OrdersRepository.cs:142-155](../../../StoreBackend/Data/Orders/OrdersRepository.cs#L142-L155)). The response has `userId` but no customer name or username ([OrderResponse.cs:6-57](../../../StoreBackend/RestApi/Orders/DTOs/Responses/OrderResponse.cs#L6-L57)). The address snapshot does carry the recipient's `fullName` and `phoneNumber`.
+- ✅ `OrderNumber` is an exact-match filter ([OrdersRepository.cs:68-70](../../../StoreBackend/Data/Orders/OrdersRepository.cs#L68-L70)).
 - ✅ `GET /api/orders/{id}` serves the owner or an Admin ([OrdersController.cs:116-130](../../../StoreBackend/RestApi/Orders/Controllers/OrdersController.cs#L116-L130)).
 - ✅ `PATCH /api/orders/{id}/status` with `{ status }` is Admin-only ([OrdersController.cs:99-114](../../../StoreBackend/RestApi/Orders/Controllers/OrdersController.cs#L99-L114)). Allowed moves: Pending → Confirmed or Cancelled; Confirmed → Processing or Cancelled; Processing → Shipped or Cancelled; Shipped → Delivered ([OrderService.cs:47-55](../../../StoreBackend/Domain/Orders/Services/OrderService.cs#L47-L55)).
 - ✅ Side effects of a move: Shipped settles reserved stock and Cancelled releases it ([OrderService.cs:284-288](../../../StoreBackend/Domain/Orders/Services/OrderService.cs#L284-L288)). Shipped and Delivered sync the shipment; Delivered settles cash on delivery; Cancelled voids outstanding payments ([OrderService.cs:308-332](../../../StoreBackend/Domain/Orders/Services/OrderService.cs#L308-L332)).
@@ -136,7 +136,7 @@ None.
 | Title | Admin orders list page |
 | Priority | P0 · launch gate |
 | Type | Frontend |
-| Status | Review passed 2026-12-26 after one fix round (independent reviewer: PASS); awaiting owner approval; not committed |
+| Status | APPROVED. Owner-approved and committed in `31e0ada`. Developer 2; independent review PASS by Reviewer 2 (2026-12-26, 3 rounds) |
 | Gate | Yes |
 | Approval | — |
 
@@ -147,7 +147,7 @@ Staff cannot see incoming orders. The API offers an Admin listing with filters, 
 ### Current implementation
 
 - ✅ `GET /api/orders` with the filters listed in the parent task ([OrdersController.cs:17-24](../../../StoreBackend/RestApi/Orders/Controllers/OrdersController.cs#L17-L24), [OrderFilters.cs:5-22](../../../StoreBackend/Domain/Orders/DTOs/OrderFilters.cs#L5-L22)).
-- ✅ The page size defaults to 10 and has no upper limit ([ListingOptions.cs:7](../../../StoreBackend/Sheard/Type/ListingOptions.cs#L7), [OrdersRepository.cs:29-36](../../../StoreBackend/Data/Orders/OrdersRepository.cs#L29-L36)). 010-04 adds the cap.
+- ✅ The page size defaults to 10. It had no upper limit until 010-04, which caps it at 200 ([ListingOptions.cs:6-19](../../../StoreBackend/Sheard/Type/ListingOptions.cs#L6-L19), applied at [OrdersRepository.cs:24](../../../StoreBackend/Data/Orders/OrdersRepository.cs#L24)).
 - ✅ The customer list uses `ApiOrdersService.mine` with `Page`, `PageSize` and `Status` params ([orders.ts:14-26](../../../Store-frontend/src/app/core/services/api/orders.ts#L14-L26), [orders.ts:44-53](../../../Store-frontend/src/app/core/services/api/orders.ts#L44-L53)).
 - ✅ The inventories admin page is the nearest pattern: signal store with filter inputs, `PAGE_SIZE`, total pages, error message ([inventories-store.ts:118-209](../../../Store-frontend/src/app/modules/inventories/data-access/inventories-store.ts#L118-L209)).
 - ✅ The `orders` path belongs to the customer ([app.routes.ts:53-58](../../../Store-frontend/src/app/app.routes.ts#L53-L58)).
@@ -229,7 +229,7 @@ None.
 
 ### Risks and notes
 
-- Every listed order is loaded with its lines, payments and shipment ([OrdersRepository.cs:152-165](../../../StoreBackend/Data/Orders/OrdersRepository.cs#L152-L165)). At 20 per page this is fine. A slimmer list response is a P1 optimisation.
+- Every listed order is loaded with its lines, payments and shipment ([OrdersRepository.cs:142-155](../../../StoreBackend/Data/Orders/OrdersRepository.cs#L142-L155)). At 20 per page this is fine. A slimmer list response is a P1 optimisation.
 - The response has no customer username, only `userId`. Showing the recipient from the address is enough for P0.
 - ✅ Implemented 2026-12-26 at `/admin/orders`. Rows link to `/orders/:id` until 008-03 adds the admin details page; see the note in 008-03. Totals use the currency pipe with no currency code, so 012-02 can switch the app to IQD in one place.
 - ✅ Existing bug, out of scope (confirmed by both developer and reviewer): the API returns `createdAt` without a `Z`, and the date pipe reads it as local time. An order placed in Baghdad between 00:00 and 02:59 matches that day's date filter but is shown with the previous day's date. This affects every page that shows order dates (`docs/api/README.md` already mentions it). Fix it centrally, as its own task, by serialising `DateTime` as UTC or parsing it as UTC in the frontend.
@@ -244,7 +244,7 @@ None.
 | Title | Return the allowed next statuses with each order |
 | Priority | P0 · launch gate |
 | Type | Backend |
-| Status | Blocked by decision |
+| Status | BLOCKED: D5 open parts |
 | Gate | Yes |
 | Approval | — |
 
@@ -266,7 +266,7 @@ The admin page needs to know which buttons to show. If it copies the transition 
 
 ### Detailed implementation steps
 
-1. Move the transition table out of `OrderService` into a new (proposed) `StoreBackend/Domain/Orders/Services/OrderLifecycle.cs` with `IReadOnlyList<OrderStatus> AllowedNext(Order order)`. It applies the table, plus any guard 009-03 adds (for example "not Shipped until Paid" for prepaid methods), which needs the order's payments; the list query already includes them ([OrdersRepository.cs:152-165](../../../StoreBackend/Data/Orders/OrdersRepository.cs#L152-L165)).
+1. Move the transition table out of `OrderService` into a new (proposed) `StoreBackend/Domain/Orders/Services/OrderLifecycle.cs` with `IReadOnlyList<OrderStatus> AllowedNext(Order order)`. It applies the table, plus any guard 009-03 adds (for example "not Shipped until Paid" for prepaid methods), which needs the order's payments; the list query already includes them ([OrdersRepository.cs:142-155](../../../StoreBackend/Data/Orders/OrdersRepository.cs#L142-L155)).
 2. `EnsureTransitionIsAllowed` calls the same method, so the two can never disagree.
 3. Add `public required List<string> AllowedNextStatuses { get; set; }` to `OrderResponse`. Fill it in `OrderResponseFormatter.One` from `OrderLifecycle.AllowedNext(order)`, as status names like the `Status` field.
 4. Coordinate with 009-02 and 009-03, which edit the same code. Ideally one developer does 008-02 right after 009-02.
@@ -338,7 +338,7 @@ None.
 | Title | Admin order details with status actions |
 | Priority | P0 · launch gate |
 | Type | Frontend |
-| Status | Blocked by decision |
+| Status | BLOCKED: after 008-02 |
 | Gate | Yes |
 | Approval | — |
 
@@ -442,7 +442,7 @@ None.
 | Title | Enter shipment tracking from the order screen |
 | Priority | P0 · not a launch gate |
 | Type | Frontend |
-| Status | Blocked by decision |
+| Status | BLOCKED: after 008-03 |
 | Gate | No |
 | Approval | — |
 

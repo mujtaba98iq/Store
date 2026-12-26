@@ -1,6 +1,6 @@
 # P0-01: Remove committed secrets and rotate exposed credentials
 
-> **Parent:** STORE-P0-001 · **Children:** 6 · **Status:** Not started · **Launch gate:** Yes
+> **Parent:** STORE-P0-001 · **Children:** 6 · **Status:** IN PROGRESS · **Launch gate:** Yes
 > Basis: `main` at `91741dc`, inspected 2026-12-26. `91741dc` is `adbec17` plus the 55 files that were staged during the audit; the owner committed and pushed it to `origin/main` on 2026-12-26, so the audit's line numbers still match. Markers: ✅ Confirmed · 🔶 Assumption · ⚠ Decision · 🔒 Approval (see [README](README.md)).
 >
 > No secret value appears in this file. Keys are named; values never are.
@@ -9,12 +9,12 @@
 
 | ID | Title | Type | Status | Hard dependencies | Gate | Approval |
 |---|---|---|---|---|---|---|
-| STORE-P0-001-01 | Inventory the exposed secrets and where they leaked | Security | Not started | — | Yes | — |
-| STORE-P0-001-02 | Rotate every exposed credential | Security | Not started | 001-01 | Yes | 🔒 live credentials; ⚠ D14 |
-| STORE-P0-001-03 | Move secrets out of tracked configuration | Backend, DevOps | Not started | 001-01 | Yes | — |
-| STORE-P0-001-04 | Fail fast on missing or weak configuration | Backend | Not started | 001-03 | Yes | — |
-| STORE-P0-001-05 | Keep secrets out of images and scan for leaks | DevOps | Not started | 001-03 | Yes | — |
-| STORE-P0-001-06 | Decide whether to purge secrets from git history | Security | Awaiting decision | 001-02, 002-02 | No | ⚠ D10; 🔒 force-push |
+| STORE-P0-001-01 | Inventory the exposed secrets and where they leaked | Security | APPROVED (uncommitted) | — | Yes | — |
+| STORE-P0-001-02 | Rotate every exposed credential | Security | BLOCKED: D14, rotation deferred | 001-01 | Yes | 🔒 live credentials; ⚠ D14 |
+| STORE-P0-001-03 | Move secrets out of tracked configuration | Backend, DevOps | APPROVED part A (uncommitted); part B BLOCKED | 001-01 | Yes | — |
+| STORE-P0-001-04 | Fail fast on missing or weak configuration | Backend | APPROVED (uncommitted) | 001-03 | Yes | — |
+| STORE-P0-001-05 | Keep secrets out of images and scan for leaks | DevOps | NOT STARTED: after 001-03; image part needs Q11 | 001-03 | Yes | — |
+| STORE-P0-001-06 | Decide whether to purge secrets from git history | Security | BLOCKED: closed by D10 (no history rewrite) | 001-02, 002-02 | No | ⚠ D10; 🔒 force-push |
 
 ---
 
@@ -26,7 +26,7 @@
 | Title | Remove committed secrets and rotate exposed credentials |
 | Priority | P0 · launch gate |
 | Type | Security |
-| Status | Not started |
+| Status | IN PROGRESS |
 | Approval | 🔒 rotating live credentials (001-02) and any history rewrite (001-06); ⚠ D10, D14 |
 
 ### Problem description
@@ -64,10 +64,10 @@ Anyone who has read the repository, a clone of it, or a Docker image built from 
 - The same 5-character database password appears in all three configuration files and, as a `Password=` value, in both test files. This was compared in the shell without printing it. A bare substring search for the password also matches two controllers, but only inside longer words, not as the credential.
 - The two test files are not excluded by any scanner and are copied into every clone. A clean-up that edits only the configuration files leaves both values in the repository.
 - Both appsettings files point at a loopback host on port 32300. The compose file publishes `32300:5432` on all interfaces ([docker-compose.yml:12](../../../Store-deployment/docker-compose.yml#L12)).
-- The live code reads `Jwt:SecretKey` in [AuthConfigurations.cs:26-30](../../../StoreBackend/RestApi/Setup/Auth/AuthConfigurations.cs#L26-L30) and [Domain/Auth/AuthService.cs:43](../../../StoreBackend/Domain/Auth/AuthService.cs#L43) and [:112](../../../StoreBackend/Domain/Auth/AuthService.cs#L112).
-- `Jwt:Key` and `Jwt:DurationInMinutes` are read only by the unregistered [RestApi/Setup/Auth/AuthService.cs:20-27](../../../StoreBackend/RestApi/Setup/Auth/AuthService.cs#L20-L27). [JwtSettings.cs](../../../StoreBackend/RestApi/Setup/Auth/JwtSettings.cs) is bound in [AuthSetup.cs:12](../../../StoreBackend/RestApi/Setup/Auth/AuthSetup.cs#L12) but nothing uses it. Removing that dead code is task 007-08.
-- The connection string is read in [RestApi/Setup/DataSetup.cs:12-13](../../../StoreBackend/RestApi/Setup/DataSetup.cs#L12-L13). It throws if the value is missing but accepts an empty string.
-- Cloudinary is bound with no validation in [CloudinarySetup.cs:10](../../../StoreBackend/RestApi/Setup/Cloudinary/CloudinarySetup.cs#L10). Its settings default to empty strings ([CloudinarySettings.cs:5-7](../../../StoreBackend/RestApi/Setup/Cloudinary/CloudinarySettings.cs#L5-L7)) and are used at [CloudinaryImageStorageService.cs:133](../../../StoreBackend/RestApi/Setup/Cloudinary/CloudinaryImageStorageService.cs#L133).
+- The live code reads `Jwt:SecretKey` through `JwtSettings`: in [AuthConfigurations.cs:36-38](../../../StoreBackend/RestApi/Setup/Auth/AuthConfigurations.cs#L36-L38) to validate and in [JwtTokenGenerator.cs:28](../../../StoreBackend/RestApi/Setup/Auth/JwtTokenGenerator.cs#L28) to sign. Since 007-08 (uncommitted); at `91741dc` it was read from `IConfiguration` in `Domain/Auth/AuthService.cs:43` and `:112`.
+- `Jwt:Key` and `Jwt:DurationInMinutes` are read by nothing. At `91741dc` only the unregistered `RestApi/Setup/Auth/AuthService.cs` read them; 007-08 deleted that class (uncommitted). Removing the two keys from `appsettings.Development.json` is left to 001-03, because that file holds real credentials.
+- The connection string is read in [RestApi/Setup/DataSetup.cs:12-16](../../../StoreBackend/RestApi/Setup/DataSetup.cs#L12-L16). It threw only when the value was missing; since 001-04 an empty or blank value is refused too, with a message that names the key.
+- Cloudinary was bound with no validation; since 001-04 it is validated at start-up ([CloudinarySetup.cs:10-15](../../../StoreBackend/RestApi/Setup/Cloudinary/CloudinarySetup.cs#L10-L15)). Its settings default to empty strings ([CloudinarySettings.cs:5-7](../../../StoreBackend/RestApi/Setup/Cloudinary/CloudinarySettings.cs#L5-L7)) and are used at [CloudinaryImageStorageService.cs:133](../../../StoreBackend/RestApi/Setup/Cloudinary/CloudinaryImageStorageService.cs#L133).
 - [.dockerignore:24-26](../../../StoreBackend/.dockerignore#L24-L26) excludes `appsettings.Development.json` and `launchSettings.json`, but not `appsettings.json`. Every image built from [Dockerfile](../../../StoreBackend/Dockerfile) (`COPY . .` at L13) therefore ships the secrets.
 - `RestApi.csproj` has no `UserSecretsId`, and `.gitignore` has no `.env` rule. Nothing scans for secrets, and there is no CI.
 - Two files that look like candidates hold no secrets: `RestApi/Properties/launchSettings.json` (environment name and URLs only) and the scaffold project's `RestApi/Meddilewares/Meddilewares/appsettings*.json` (logging only).
@@ -175,7 +175,7 @@ No schema change. 🔒 The `postgres` role's password changes on every environme
 | Title | Inventory the exposed secrets and where they leaked |
 | Priority | P0 · launch gate |
 | Type | Security |
-| Status | Not started |
+| Status | APPROVED (uncommitted), local scope (steps 1, 2, 8, 9). Developer 2; independent review PASS by Reviewer 2 (2026-12-26, 2 rounds, includes the second-person leak check). Steps 3–7 need the owner. Awaiting the owner's commit approval |
 | Gate | Yes |
 | Approval | — |
 
@@ -252,10 +252,10 @@ None.
 
 ### Acceptance criteria
 
-- [ ] The inventory covers the 5 secret values, every file and ref that holds them, and every place each has travelled.
-- [ ] Each row names an owner for rotation.
-- [ ] The inventory contains no secret value. A search of it for any of the values returns nothing.
-- [ ] The stash's test `Secret` constants are classified.
+- [ ] The inventory covers the 5 secret values, every file and ref that holds them, and every place each has travelled. **Met for git and the local machine** (6 secrets, S6 found during the work; all 2300 git objects, `docs.rar`, the working tree including ignored files). GitHub, registries, hosts and the database are open owner questions in the inventory (steps 3–7).
+- [x] Each row names an owner for rotation: "the owner, to confirm" (D14 defers rotation).
+- [x] The inventory contains no secret value. A search of it for any of the values returns nothing. Checked by Developer 2 and, independently, by Reviewer 2 (values and 6-character fragments: 0).
+- [x] The stash's test `Secret` constants are classified: all are fixtures.
 
 ### Test scenarios
 
@@ -266,13 +266,14 @@ None.
 
 ### Definition of Done
 
-- [ ] The inventory is reviewed and stored where the owner chose.
-- [ ] Rotation owners are assigned, and 001-02 can start.
+- [ ] The inventory is reviewed and stored where the owner chose. Reviewed (Reviewer 2, 2 rounds, including the second-person leak check). Stored at [docs/security/secrets-inventory.md](../../security/secrets-inventory.md), uncommitted; the owner confirms the location.
+- [ ] Rotation owners are assigned, and 001-02 can start. Owners are "the owner, to confirm"; 001-02 stays blocked by D14.
 
 ### Risks and notes
 
 - Public visibility (🔶) changes the urgency, not the work. The values must be treated as public either way.
 - Do not paste values into tickets, chats or AI tools while doing this.
+- **Implemented (2026-12-26, Developer 2; Reviewer 2 PASS in round 2).** Six secrets: S1 database password, S2 `Jwt:SecretKey`, S3 `Jwt:Key` (unused), S4 and S5 Cloudinary, and **S6, new: the example refresh token in `docs/api/auth.md`** has the shape of a real token (88-character base64 of 64 bytes), sits next to an account email, and has been pushed since `91741dc`; a copy is in `docs.rar`. The placeholder fix goes to 001-03, revocation to 001-02. Other facts: `.dockerignore` does not exclude `appsettings.json`, so backend images carry S1, S2, S4 and S5; ignored `bin/obj` folders hold copies; two unreachable local git objects hold copies (never pushed). Rule added for all later work: never print a hash or checksum of any secret value, because S1 is short enough that a hash reveals it.
 
 ---
 
@@ -284,7 +285,7 @@ None.
 | Title | Rotate every exposed credential |
 | Priority | P0 · launch gate |
 | Type | Security |
-| Status | Not started |
+| Status | BLOCKED: D14, rotation deferred |
 | Gate | Yes |
 | Approval | 🔒 changes live credentials; ⚠ D14: who rotates, and when |
 
@@ -388,7 +389,7 @@ None to endpoints. Existing access tokens stop working: 401, then refresh or sig
 | Title | Move secrets out of tracked configuration |
 | Priority | P0 · launch gate |
 | Type | Backend, DevOps |
-| Status | Not started |
+| Status | APPROVED part A (uncommitted). Developer 2; independent review PASS by Reviewer 2 (2026-12-26, 2 rounds). Part B (empty the values in appsettings, user-secrets, compose and .env) BLOCKED on Q15 and Q11. Awaiting the owner's commit approval for part A |
 | Gate | Yes |
 | Approval | — |
 
@@ -457,10 +458,10 @@ None.
 
 ### Acceptance criteria
 
-- [ ] `git grep` for each old and new value returns nothing in any tracked file, test files included.
+- [ ] `git grep` for each old and new value returns nothing in any tracked file, test files included. Part A removed them from the test files and `docs/api/auth.md` in the working tree; `appsettings.json`, `appsettings.Development.json` and the compose file still hold them (part B).
 - [ ] A new developer can start the API by following the documented user-secrets steps.
 - [ ] `docker compose up` works with a `.env` copied from `.env.example` and filled in.
-- [ ] `.env` is ignored by git.
+- [x] `.env` is ignored by git (`.env`, `*.env`, `.env.*`, with `!.env.example` kept trackable; checked with `git check-ignore`).
 
 ### Test scenarios
 
@@ -482,6 +483,18 @@ None.
 
 - Deploying this before the environment holds the values takes the site down. Sequence carefully.
 - `.env` on a server must be readable only by the deploying user (`chmod 600`).
+- **From the 011-01 test audit (2026-12-26, [test-audit.md](../../testing/test-audit.md)):** replace the real Cloudinary API key and the real database password used as literals in `GlobalExceptionHandlerTests.cs` and `ExceptionHandlingPipelineTests.cs` with fake values. Until then, 011-01's criterion "the real credential values are gone from the test files" stays open.
+- **Split into two parts (orchestrator, 2026-12-26).**
+  - **Part A, no configuration change (READY):** step 8 (fake values in the two test files, replaced by a script that never displays the real ones); step 7 (`.env` rules in `.gitignore`); and, from the 001-01 inventory, replace the S6 example refresh token in [docs/api/auth.md](../../api/auth.md) with an obvious placeholder, and the example account email with an address on the reserved `example.com` domain. The copy inside `docs.rar` waits for Q12.
+  - **Part B, configuration (BLOCKED):** steps 1–6 and 9. Emptying the values in `appsettings.json` changes the configuration every environment starts from, so it needs the owner's answer to Q15 (now, or with the rotation in 001-02). The compose part also needs Q11.
+  - Replacing the example token in the docs does not revoke it. Revoking it is the owner's step: sign in again as that account (001-02).
+- **For part B (found in 001-04, 2026-12-26):** compose gets the JWT and Cloudinary values only from the `appsettings.json` baked into the image. Once part B empties them, compose must supply them, or the API refuses to start (001-04). Developers will also need Cloudinary values in their user-secrets; any non-empty placeholders let the API start.
+- **Part A implemented (2026-12-26, Developer 2; Reviewer 2 PASS in round 2).**
+  - The two ErrorHandling test files use `test-cloudinary-api-key` and `Password=not-a-real-password` on their six credential lines. Scripts made the replacement without displaying the real values. Each fake-value assertion still fails on its own when the handler leaks the message, and a failing assertion can now print only fake text.
+  - `.gitignore` ignores `.env`, `*.env` and `.env.*`, and keeps `.env.example` trackable.
+  - The example refresh token in `docs/api/auth.md` is `<refresh-token>`. The real example account email is `user@example.com` in `auth.md`, `users.md` and, through 007-05, two backend tests.
+  - The truncated JWT example holds no personal data and was left as it is.
+  - The 001-01 inventory is updated: the working tree no longer holds the values outside the three configuration files; `HEAD`, history and `docs.rar` still do.
 
 ---
 
@@ -493,7 +506,7 @@ None.
 | Title | Fail fast on missing or weak configuration |
 | Priority | P0 · launch gate |
 | Type | Backend |
-| Status | Not started |
+| Status | APPROVED (uncommitted). Developer 2; independent review PASS by Reviewer 2 (2026-12-26, 2 rounds). Awaiting the owner's commit approval |
 | Gate | Yes |
 | Approval | — |
 
@@ -503,10 +516,12 @@ Once the secrets come from the environment, a missing or mistyped variable must 
 
 ### Current implementation
 
-- ✅ A null JWT key makes `Encoding.UTF8.GetBytes(null)` throw `ArgumentNullException` at start-up, with no message naming the key ([AuthConfigurations.cs:30](../../../StoreBackend/RestApi/Setup/Auth/AuthConfigurations.cs#L30)).
+Recorded when the task was planned, before 007-08 and this task changed the code (see "Implemented" below).
+
+- ✅ A null JWT key makes `Encoding.UTF8.GetBytes(null)` throw `ArgumentNullException`, with no message naming the key (today at [AuthConfigurations.cs:36-38](../../../StoreBackend/RestApi/Setup/Auth/AuthConfigurations.cs#L36-L38)).
 - 🔶 An empty or short key starts fine and fails only when the first token is signed. Microsoft.IdentityModel rejects HS256 keys under 256 bits.
-- ✅ The connection string throws only when missing ([DataSetup.cs:12-13](../../../StoreBackend/RestApi/Setup/DataSetup.cs#L12-L13)). An empty string passes.
-- ✅ Cloudinary has no validation ([CloudinarySetup.cs:10](../../../StoreBackend/RestApi/Setup/Cloudinary/CloudinarySetup.cs#L10)). Empty defaults ([CloudinarySettings.cs:5-7](../../../StoreBackend/RestApi/Setup/Cloudinary/CloudinarySettings.cs#L5-L7)) fail only on the first upload.
+- ✅ The connection string throws only when missing (today [DataSetup.cs:12-16](../../../StoreBackend/RestApi/Setup/DataSetup.cs#L12-L16)). An empty string passes.
+- ✅ Cloudinary has no validation (today [CloudinarySetup.cs:10-15](../../../StoreBackend/RestApi/Setup/Cloudinary/CloudinarySetup.cs#L10-L15)). Empty defaults ([CloudinarySettings.cs:5-7](../../../StoreBackend/RestApi/Setup/Cloudinary/CloudinarySettings.cs#L5-L7)) fail only on the first upload.
 
 ### Required changes
 
@@ -544,15 +559,15 @@ None.
 
 ### Dependencies
 
-- **Hard:** 001-03 (the keys are now read from their new location).
+- **Hard:** 001-03 (the keys are now read from their new location). Part A is enough: part B keeps the key names, and the validation applies whatever the source (appsettings, user-secrets or environment).
 - **Soft:** 007-08 (the same files).
 - **Decisions:** none.
 
 ### Acceptance criteria
 
-- [ ] With any required key missing or empty, the process exits non-zero within start-up, and the log names the key.
-- [ ] A JWT key under 32 bytes is refused at start-up.
-- [ ] With valid settings, start-up is unchanged.
+- [x] With any required key missing or empty, the process exits non-zero within start-up, and the log names the key. *(The refusal goes to stderr, which a container captures as its log.)*
+- [x] A JWT key under 32 bytes is refused at start-up.
+- [x] With valid settings, start-up is unchanged.
 
 ### Test scenarios
 
@@ -566,13 +581,22 @@ None.
 
 ### Definition of Done
 
-- [ ] Reviewed.
-- [ ] Unit tests for the validators, plus one host-start test (via `WebApplicationFactory` once 011-02 exists).
-- [ ] Green in CI once 011-06 exists.
+- [x] Reviewed (Reviewer 2, 2 rounds).
+- [x] Unit tests for the validators, plus one host-start test. *(011-02 is blocked, so the host-start tests run the real entry point with an empty content root and an unreachable database.)*
+- [ ] Green in CI. The 011-06 workflow runs these tests, but has not run on GitHub yet (owner step).
 
 ### Risks and notes
 
-- Validating Cloudinary at start-up means a developer without Cloudinary credentials cannot run the API. If that matters, validate only outside Development. That is an implementation choice to agree in review.
+- Validating Cloudinary at start-up means a developer without Cloudinary credentials cannot run the API. If that matters, validate only outside Development. That is an implementation choice to agree in review. *(Agreed in review: validated in every environment. Every current configuration has the three keys, and any non-empty placeholder lets the API start; only uploads would fail.)*
+- **Implemented (2026-12-26, uncommitted).** Developer 2; Reviewer 2; 2 review rounds.
+  - `JwtSettings`, the one JWT settings class since 007-08, is validated with `ValidateOnStart()`: `Jwt:SecretKey` must be non-blank and at least 32 UTF-8 bytes; `Jwt:Issuer` and `Jwt:Audience` must be non-blank. Step 4 (read from validated options) was already met by 007-08.
+  - `CloudinarySettings` is bound as options and validated the same way: `CloudName`, `ApiKey` and `ApiSecret` must be non-blank, in every environment. A script that printed only yes or no confirmed that local Development, `appsettings.json` alone and compose all have the three keys, and the JWT key is long enough in each.
+  - An empty or blank `DB_CONNECTION_STRING` is refused like a missing one.
+  - Each message names its key and never a value, for example "Jwt:SecretKey is missing or shorter than 32 bytes."
+  - Beyond the plan: `Program.cs` runs the start-up validation right after `Build()`. `ValidateOnStart` alone runs when the host starts, which is after `EnableAutoMigration()` and `SeedCatalog()`, so a misconfigured app would have migrated and seeded the database before refusing.
+  - Reviewer 2 ran the built API with made-up bad values: it exits non-zero, stderr names the key, no value is echoed, and no database connection is attempted. With valid made-up values it goes on to the migration as before.
+  - `RestApi.Test/Configuration/StartupValidationTests.cs` has 29 cases, with in-memory values only: each key empty, blank or absent; keys of 31 and 32 bytes, also in two-byte characters; a valid start; and two runs of the real entry point that must refuse before touching the database. They are isolated from the machine's environment variables. The existing test hosts needed no change.
+- **Not done (optional, from the review):** the early check's refusal reaches stderr through the runtime's unhandled-exception output, not through `ILogger`. Containers capture stderr, so the criterion holds.
 
 ---
 
@@ -584,7 +608,7 @@ None.
 | Title | Keep secrets out of images and scan for leaks |
 | Priority | P0 · launch gate |
 | Type | DevOps |
-| Status | Not started |
+| Status | NOT STARTED: after 001-03; image part needs Q11 |
 | Gate | Yes |
 | Approval | — |
 
@@ -671,7 +695,7 @@ None.
 | Title | Decide whether to purge secrets from git history |
 | Priority | P0 · not a launch gate |
 | Type | Security |
-| Status | Awaiting decision |
+| Status | BLOCKED: closed by D10 (no history rewrite) |
 | Gate | No |
 | Approval | ⚠ D10; 🔒 force-push to `origin`, which rewrites every commit hash |
 

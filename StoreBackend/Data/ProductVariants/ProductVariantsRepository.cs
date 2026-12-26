@@ -30,19 +30,9 @@ public class ProductVariantsRepository(ApplicationDbContext dbContext) : IProduc
 
         query = ApplyFilters(query, productVariantFilters);
         query = ApplyOrdering(query, productVariantFilters);
-        query = ApplyPagination(query, productVariantFilters);
+        query = query.Paginate(productVariantFilters);
 
         return await query.ToListAsync();
-    }
-
-    private static IQueryable<ProductVariant> ApplyPagination(IQueryable<ProductVariant> query, ProductVariantFilters productVariantFilters)
-    {
-        var page = productVariantFilters.Page <= 0 ? 1 : productVariantFilters.Page;
-        var pageSize = productVariantFilters.PageSize <= 0 ? 10 : productVariantFilters.PageSize;
-
-        var skip = (page - 1) * pageSize;
-
-        return query.Skip(skip).Take(pageSize);
     }
 
     private static IQueryable<ProductVariant> ApplyOrdering(IQueryable<ProductVariant> query, ProductVariantFilters productVariantFilters)

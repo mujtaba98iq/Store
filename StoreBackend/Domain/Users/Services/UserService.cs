@@ -7,6 +7,8 @@ public class UserService(IUsersRepository usersRepository) : IUserService
 {
     public async Task<User> Create(CreateUserParams createUserParams)
     {
+        EnsureRoleIsValid(createUserParams.Role);
+
         var existsUser = await usersRepository.FindByUsername(createUserParams.Username);
 
         if (existsUser != null) 
@@ -50,6 +52,9 @@ public class UserService(IUsersRepository usersRepository) : IUserService
 
     public async Task<User> Update(UpdateUserParams updateUserParams)
     {
+        if (updateUserParams.Role is not null)
+            EnsureRoleIsValid(updateUserParams.Role);
+
         var user = await usersRepository.FindById(updateUserParams.Id) ?? throw new ResourceNotFoundException("User", $"User with ID {updateUserParams.Id} not found");
 
         // Renaming onto a username somebody else holds has to be refused here: the
@@ -69,6 +74,12 @@ public class UserService(IUsersRepository usersRepository) : IUserService
         user.UpdatedById = updateUserParams.UpdatedById ?? "1";
 
         return await usersRepository.Update(user);
+    }
+
+    private static void EnsureRoleIsValid(string role)
+    {
+        if (!Roles.IsValid(role))
+            throw new InvalidUserRoleException("Role must be User or Admin.");
     }
 
     /// <inheritdoc />

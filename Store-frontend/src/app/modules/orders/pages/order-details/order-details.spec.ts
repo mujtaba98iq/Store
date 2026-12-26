@@ -75,7 +75,8 @@ describe('OrderDetails', () => {
   });
 
   it('shows the amounts the API billed, with the coupon behind the discount', async () => {
-    await flushOrder(order());
+    // Deliberately not 850 - 20 + 10, so a total worked out in the browser shows up.
+    await flushOrder(order({ totalAmount: 845 }));
 
     const rows = Array.from(element.querySelectorAll('.summary__rows:first-of-type .summary__row'));
     const cell = (row: Element, tag: string) =>
@@ -86,7 +87,7 @@ describe('OrderDetails', () => {
       'Subtotal $850.00',
       'Discount SAVE20 −$20.00',
       'Shipping $10.00',
-      'Total $840.00',
+      'Total $845.00',
     ]);
     expect(element.querySelector('.summary__payment')?.textContent).toContain('Cash on delivery');
   });
@@ -110,6 +111,10 @@ describe('OrderDetails', () => {
     expect(address).toContain('Baghdad, Iraq');
     expect(address).toContain('Area: Karrada');
     expect(buttonLabelled('Edit')).toBeUndefined();
+    const card = element.querySelector('.address')!.closest('.card')!;
+    expect(
+      card.querySelectorAll('input, textarea, select, button, a, [contenteditable]').length,
+    ).toBe(0);
   });
 
   it('cancels after confirmation and shows the order the API answered with', async () => {

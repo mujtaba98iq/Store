@@ -9,8 +9,11 @@ namespace RestApi.Setup
     {
         public static WebApplicationBuilder AddData(this WebApplicationBuilder builder)
         {
-            string connectionString = builder.Configuration[ConfigurationKeys.DatabaseConnectionString] 
-                                      ?? throw new InvalidOperationException("Database connection string is not configured.");
+            string? connectionString = builder.Configuration[ConfigurationKeys.DatabaseConnectionString];
+            if (string.IsNullOrWhiteSpace(connectionString))
+            {
+                throw new InvalidOperationException($"{ConfigurationKeys.DatabaseConnectionString} is missing or empty.");
+            }
 
             var settings = new DatabaseSettings { ConnectionString = connectionString };
             bool isDevelopment = builder.Environment.IsDevelopment();

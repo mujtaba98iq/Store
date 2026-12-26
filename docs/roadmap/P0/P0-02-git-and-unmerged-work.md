@@ -1,6 +1,6 @@
 # P0-02: Secure the uncommitted and unmerged work
 
-> **Parent:** STORE-P0-002 · **Children:** 4 · **Status:** Partly done (see the note) · **Launch gate:** Yes
+> **Parent:** STORE-P0-002 · **Children:** 4 · **Status:** BLOCKED · **Launch gate:** Yes
 > Basis: `main` at `91741dc`, inspected 2026-12-26. Markers: ✅ Confirmed · 🔶 Assumption · ⚠ Decision · 🔒 Approval (see [README](README.md)).
 >
 > **Status note.** The README was planned against 55 staged, uncommitted files. While this breakdown was being written, the owner committed them as `91741dc` ("[STR] Add Carts and inventories and checkout", 2026-12-26 00:47 +0300, 55 files, +7,993 / −8) and pushed it, so `main` = `origin/main` = `91741dc`. The commit part of 002-01 is therefore done, and only its review steps remain. The stash (002-02) is untouched and still at risk.
@@ -9,10 +9,10 @@
 
 | ID | Title | Type | Status | Hard dependencies | Gate | Approval |
 |---|---|---|---|---|---|---|
-| STORE-P0-002-01 | Review and commit the staged work | DevOps | Partly done: committed and pushed as `91741dc`; build and test check and D9 remain | — | Yes | ⚠ D9 docs.rar |
-| STORE-P0-002-02 | Preserve the payments stash as a named branch | DevOps | Not started | — | No | 🔒 the stash must not be dropped |
-| STORE-P0-002-03 | Decide what happens to the online-payments work | Documentation | Awaiting decision | 002-02 | No | ⚠ D8 |
-| STORE-P0-002-04 | Remove merged branches and protect main | DevOps | Not started | — (soft: 011-06) | No | 🔒 deleting a remote branch |
+| STORE-P0-002-01 | Review and commit the staged work | DevOps | BLOCKED: D9 docs.rar (Q12); commit done in `91741dc` | — | Yes | ⚠ D9 docs.rar |
+| STORE-P0-002-02 | Preserve the payments stash as a named branch | DevOps | BLOCKED: D8, ignore the stash | — | No | 🔒 the stash must not be dropped |
+| STORE-P0-002-03 | Decide what happens to the online-payments work | Documentation | BLOCKED: D8, deferred | 002-02 | No | ⚠ D8 |
+| STORE-P0-002-04 | Remove merged branches and protect main | DevOps | BLOCKED: GitHub settings and remote branch deletion | — (soft: 011-06) | No | 🔒 deleting a remote branch |
 
 ---
 
@@ -24,7 +24,7 @@
 | Title | Secure the uncommitted and unmerged work |
 | Priority | P0 · launch gate |
 | Type | DevOps |
-| Status | Partly done: 002-01's commit happened in `91741dc` |
+| Status | BLOCKED |
 | Approval | 🔒 pushing preserved branches, deleting a remote branch, and anything that could drop the stash; ⚠ D8, D9 |
 
 ### Problem description
@@ -134,7 +134,7 @@ None.
 | Title | Review and commit the staged work |
 | Priority | P0 · launch gate |
 | Type | DevOps |
-| Status | **Partly done.** Committed and pushed as `91741dc` on 2026-12-26; the review steps below remain. |
+| Status | BLOCKED: D9 docs.rar (Q12); commit done in `91741dc` |
 | Gate | Yes |
 | Approval | ⚠ D9: whether `docs.rar` stays |
 
@@ -224,7 +224,7 @@ None.
 | Title | Preserve the payments stash as a named branch |
 | Priority | P0 · not a launch gate |
 | Type | DevOps |
-| Status | Not started |
+| Status | BLOCKED: D8, ignore the stash |
 | Gate | No |
 | Approval | 🔒 the stash must not be dropped; pushing the new branches is outward-facing |
 
@@ -327,7 +327,7 @@ None. The stash may contain migrations; 002-03 checks this when integrating.
 | Title | Decide what happens to the online-payments work |
 | Priority | P0 · not a launch gate |
 | Type | Documentation |
-| Status | Awaiting decision |
+| Status | BLOCKED: D8, deferred |
 | Gate | No |
 | Approval | ⚠ D8 |
 
@@ -417,7 +417,7 @@ None for B or C. For A: check the stash for migrations or entity changes before 
 | Title | Remove merged branches and protect main |
 | Priority | P0 · not a launch gate |
 | Type | DevOps |
-| Status | Not started |
+| Status | BLOCKED: GitHub settings and remote branch deletion |
 | Gate | No |
 | Approval | 🔒 deleting the remote branch `docker-ignore`; changing GitHub settings |
 
@@ -445,7 +445,7 @@ Stale branches confuse people about what is current. `main` has no recorded prot
    - Block force pushes.
    - Block deletion.
    - Optionally, require linear history.
-4. Once 011-06 exists, add its jobs (backend build and test, frontend lint, test and build, secret scan) as required status checks.
+4. Once 011-06 exists, add its jobs as required status checks. The job names in `.github/workflows/ci.yml` are `backend` (restore, build, test) and `frontend` (install, lint, test, build); `images` (Docker builds, no push) is recommended; `secrets` comes with 001-05. The workflow has no path filters, so every job reports on every pull request and a required check never waits forever.
 5. If 001-06 option B is approved, sequence it before step 3, or lift the force-push block for that one operation 🔒.
 
 ### Affected files or modules

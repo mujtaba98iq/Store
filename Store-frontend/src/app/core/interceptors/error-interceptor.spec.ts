@@ -1,4 +1,9 @@
-import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpErrorResponse,
+  HttpClient,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ToastKind } from '@app/core/models/interfaces/toast';
@@ -142,7 +147,8 @@ describe('errorInterceptor', () => {
       request.flush(null, { status: 500, statusText: 'Server Error' }),
     );
 
-    expect(rethrown()).toBeTruthy();
+    expect(rethrown()).toBeInstanceOf(HttpErrorResponse);
+    expect((rethrown() as HttpErrorResponse).status).toBe(500);
   });
 
   it('says nothing for a request that asked to be silent', () => {

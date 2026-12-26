@@ -11,11 +11,9 @@ Discount codes that staff set up as campaigns and customers quote at checkout. S
 | GET | `/api/Coupons/{id}` | Admin only | One coupon by id |
 | GET | `/api/Coupons/code/{code}` | Admin only | One coupon by code (case-insensitive) |
 | PATCH | `/api/Coupons/{id}` | Admin only | Change a coupon's terms or switch it on or off |
-| POST | `/api/Coupons/preview` | Admin only (see quirk) | Quote a code against the caller's cart |
+| POST | `/api/Coupons/preview` | User or Admin (rate-limited) | Quote a code against the caller's cart |
 
 There is no delete endpoint. A coupon is withdrawn by setting `isActive: false`.
-
-> **Preview is Admin only today.** The controller is `[Authorize(Roles = "Admin")]` and the action adds `[Authorize(Roles = "User,Admin")]`. Both must pass, so a customer (`User`) gets **403**, even though the code comments call the route customer-facing. See [Known quirks](#known-quirks).
 
 ## Models
 
@@ -140,7 +138,7 @@ Lists coupons that aren't soft-deleted.
 | `orderBy` | `CouponOrderBy` | no | `CreatedAt` | See enum |
 | `orderByDirection` | `Asc`\|`Desc` (0\|1) | no | `Desc` | |
 | `page` | number | no | 1 | |
-| `pageSize` | number | no | 10 | No upper limit |
+| `pageSize` | number | no | 10 | Maximum 200; larger values are clamped |
 
 All filters are combined with AND.
 
@@ -341,11 +339,13 @@ Cross-field checks against stored values (for example only `discountValue: 150` 
 
 ### POST /api/Coupons/preview
 
-Quotes what a code would take off the **caller's own cart as it stands** (read-only: `usedCount` doesn't move, and it can be called on every keystroke). The subtotal is the cart's `totalAmount`, never a value sent by the client. The coupon goes through every [redeemability rule](#redeemability-rules-in-the-order-they-are-checked) and then the [discount computation](#discount-computation). A successful preview doesn't reserve anything, so checkout can still refuse the code (e.g. the usage limit runs out, or the cart changed).
+Quotes what a code would take off the **caller's own cart as it stands** (read-only: `usedCount` doesn't move). Calls are limited to 20 per minute per user, so call it when the customer applies a code, not on every keystroke. The subtotal is the cart's `totalAmount`, never a value sent by the client. The coupon goes through every [redeemability rule](#redeemability-rules-in-the-order-they-are-checked) and then the [discount computation](#discount-computation). A successful preview doesn't reserve anything, so checkout can still refuse the code (e.g. the usage limit runs out, or the cart changed).
 
 The cart is **not** created by this route. Cart lines are not re-checked for purchasability (see [carts.md](carts.md#known-quirks)).
 
-**Access:** effectively **Admin only** (class `Admin` + action `User,Admin`). Customers get 403. The cart used is the caller's own (for an admin, the admin's cart).
+**Access:** `User` or `Admin`. The cart used is the caller's own (for an admin, the admin's cart).
+
+**Rate limit:** 20 requests per minute per user id, whatever the address (see [Rate limiting](README.md#rate-limiting)). Every request that passes authorization counts, including ones answered 400 or 404.
 
 **Request body:**
 
@@ -374,7 +374,8 @@ No character-pattern check here: a code with invalid characters just isn't found
 | 400 | Validator failure | e.g. `["Code is required."]` |
 | 400 | `code` missing, malformed JSON | ProblemDetails |
 | 401 | No or invalid token | empty |
-| 403 | Not Admin (**including every `User`**) | empty |
+| 403 | Signed in with neither role | empty |
+| 429 | More than 20 previews by this user within a minute | `{ "message": "Too many requests. Please try again later." }` + `Retry-After` header |
 | 404 | Caller has no cart yet | `{ "message": "Cart for user with ID {userId} not found" }` |
 | 404 | No coupon with that code | `{ "message": "Coupon with code {NORMALISEDCODE} not found" }` |
 | 409 | Switched off | `{ "message": "Coupon {CODE} is not active." }` |
@@ -398,7 +399,6 @@ An empty cart on a coupon **without** a minimum returns 200 with `subtotal: 0, d
 
 ## Known quirks
 
-- **Preview is unreachable for customers.** The class-level `[Authorize(Roles = "Admin")]` and the action-level `[Authorize(Roles = "User,Admin")]` both apply, so a `User` token gets 403 on `POST /api/Coupons/preview`, even though the code documents it as the basket's "apply coupon" box. Until the backend changes, the storefront can't preview coupons for customers. It can only send the code to checkout and handle the 404/409/400 there.
 - **`discountType` is a string in responses but a number in requests.** `CouponResponse` and `CouponPreviewResponse` return `"Percentage"`/`"FixedAmount"` (formatter `.ToString()`), while `POST`/`PATCH` bodies must send `1`/`2` (no string enum converter). Query strings accept either.
 - **PATCH can't clear nullable terms.** `null` and omitted both mean "keep", so `minimumOrderAmount`, `maximumDiscountAmount` and `usageLimit` can never be reset to "none" once set. The workaround is to set a value with the same effect (min `0`, a very large cap or limit) or to create a new coupon.
 - **The minimum-order failure is 400, other refusals are 409.** `CouponMinimumOrderAmountException` isn't in the conflict list, so it maps to 400 `{message}`, while not-active, expired, not-yet-started and limit-reached are 409. Branch on status and show `message`.

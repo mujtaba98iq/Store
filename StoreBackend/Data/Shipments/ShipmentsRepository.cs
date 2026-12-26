@@ -21,19 +21,9 @@ public class ShipmentsRepository(ApplicationDbContext dbContext) : IShipmentsRep
 
         query = ApplyFilters(query, shipmentFilters);
         query = ApplyOrdering(query, shipmentFilters);
-        query = ApplyPagination(query, shipmentFilters);
+        query = query.Paginate(shipmentFilters);
 
         return await query.ToListAsync();
-    }
-
-    private static IQueryable<Shipment> ApplyPagination(IQueryable<Shipment> query, ShipmentFilters shipmentFilters)
-    {
-        var page = shipmentFilters.Page <= 0 ? 1 : shipmentFilters.Page;
-        var pageSize = shipmentFilters.PageSize <= 0 ? 10 : shipmentFilters.PageSize;
-
-        var skip = (page - 1) * pageSize;
-
-        return query.Skip(skip).Take(pageSize);
     }
 
     private static IQueryable<Shipment> ApplyOrdering(IQueryable<Shipment> query, ShipmentFilters shipmentFilters)

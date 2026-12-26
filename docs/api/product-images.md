@@ -78,7 +78,7 @@ Lists non-deleted images.
 | `orderBy` | `ProductImageOrderBy` | no | `DisplayOrder` | `CreatedAt`/`1`, `DisplayOrder`/`2`. Other values → 400 ProblemDetails |
 | `orderByDirection` | `Asc`\|`Desc` (0\|1) | no | `Desc` | Note the default: highest `displayOrder` first. Pass `Asc` for gallery order |
 | `page` | number | no | 1 | See [Paging](README.md#paging-sorting-filtering) |
-| `pageSize` | number | no | 10 | No upper limit |
+| `pageSize` | number | no | 10 | Maximum 200; larger values are clamped |
 
 **Responses:**
 

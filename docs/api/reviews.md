@@ -94,7 +94,7 @@ Every review, approved or not. Use `isApproved=false` for the moderation queue. 
 | `orderBy` | ReviewOrderBy | Default `CreatedAt`. |
 | `orderByDirection` | `Asc`=0 / `Desc`=1 | Default `Desc`. |
 | `page` | number | 1-based. `<= 0` becomes 1. |
-| `pageSize` | number | Default 10. `<= 0` becomes 10. No maximum. |
+| `pageSize` | number | Default 10. `<= 0` becomes 10. Maximum 200; larger values are clamped. |
 
 **Responses:**
 
@@ -323,4 +323,4 @@ Publishes (`true`) or unpublishes (`false`) a review. It works in both direction
 - **The product list honours the other filters.** Callers of `GET /api/Reviews/product/{productId}` can still filter approved reviews by `userId`, `orderId`, `reviewId` or rating.
 - **Duplicate-review race.** Two simultaneous creates for the same user and product can both pass the check. The second then hits the unique index and returns 500 instead of 409.
 - **`minRating` / `maxRating` are not validated.** `minRating > maxRating` simply returns an empty list.
-- **No rating aggregate.** There is no average or count endpoint. A client that computes one from a paged list must page through everything, or ask for a large `pageSize`, which has no upper limit.
+- **No rating aggregate.** There is no average or count endpoint. A client that computes one from a paged list must page through everything, at most 200 reviews at a time.

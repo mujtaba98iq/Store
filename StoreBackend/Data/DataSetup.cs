@@ -1,4 +1,3 @@
-using Data.Auth;
 using Data.Carts;
 using Data.Categories;
 using Data.Coupons;
@@ -12,7 +11,6 @@ using Data.Reviews;
 using Data.Shipments;
 using Data.Users;
 using Data.Wishlists;
-using Domain.Auth;
 using Domain.Carts;
 using Domain.Categories;
 using Domain.Coupons;
@@ -57,7 +55,6 @@ public static class DataSetup
         services.AddScoped<IReviewsRepository, ReviewsRepository>();
         services.AddScoped<IWishlistItemsRepository, WishlistItemsRepository>();
         services.AddScoped<IUsersRepository,  UsersRepository>();
-        services.AddScoped<IAuthRepository,   AuthRepository>();
 
         return services;
     }

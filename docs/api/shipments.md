@@ -122,7 +122,7 @@ Searches all shipments. Soft-deleted shipments are never returned.
 | `orderBy` | ShipmentOrderBy | Default `CreatedAt`. |
 | `orderByDirection` | `Asc`=0 / `Desc`=1 | Default `Desc`. |
 | `page` | number | 1-based. `<= 0` becomes 1. |
-| `pageSize` | number | Default 10. `<= 0` becomes 10. No maximum. |
+| `pageSize` | number | Default 10. `<= 0` becomes 10. Maximum 200; larger values are clamped. |
 
 When sorting by a nullable column (`UpdatedAt`, `ShippedAt`, `DeliveredAt`), PostgreSQL puts `null`s **first** in `Desc` and **last** in `Asc`. There is no secondary sort key.
 

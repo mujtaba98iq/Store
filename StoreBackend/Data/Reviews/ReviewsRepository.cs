@@ -21,19 +21,9 @@ public class ReviewsRepository(ApplicationDbContext dbContext) : IReviewsReposit
 
         query = ApplyFilters(query, reviewFilters);
         query = ApplyOrdering(query, reviewFilters);
-        query = ApplyPagination(query, reviewFilters);
+        query = query.Paginate(reviewFilters);
 
         return await query.ToListAsync();
-    }
-
-    private static IQueryable<Review> ApplyPagination(IQueryable<Review> query, ReviewFilters reviewFilters)
-    {
-        var page = reviewFilters.Page <= 0 ? 1 : reviewFilters.Page;
-        var pageSize = reviewFilters.PageSize <= 0 ? 10 : reviewFilters.PageSize;
-
-        var skip = (page - 1) * pageSize;
-
-        return query.Skip(skip).Take(pageSize);
     }
 
     private static IQueryable<Review> ApplyOrdering(IQueryable<Review> query, ReviewFilters reviewFilters)

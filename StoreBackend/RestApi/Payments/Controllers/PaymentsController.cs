@@ -1,3 +1,4 @@
+using Domain.Users;
 using Domain.Orders;
 using Domain.Payments;
 using Microsoft.AspNetCore.Authorization;
@@ -7,7 +8,7 @@ using UseValidator;
 
 namespace RestApi.Payments.Controllers
 {
-    [Authorize(Roles = "User,Admin")]
+    [Authorize(Roles = Roles.UserOrAdmin)]
     [Route("api/[controller]")]
     [ApiController]
     public class PaymentsController(
@@ -16,7 +17,7 @@ namespace RestApi.Payments.Controllers
         IPaymentResponseFormatter responseFormatter,
         IAuthorizationService authorizationService) : ControllerBase
     {
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = Roles.Admin)]
         [HttpGet]
         [ProducesResponseType(typeof(PaymentListResponse), 200)]
         public async Task<IActionResult> GetAll([FromQuery] PaymentFilters paymentFilters)
@@ -105,7 +106,7 @@ namespace RestApi.Payments.Controllers
         /// answer is written down, and moving money is not something a customer does to
         /// their own record.
         /// </summary>
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = Roles.Admin)]
         [HttpPatch("{id:guid}/status")]
         [ProducesResponseType(typeof(PaymentResponse), 200)]
         [ProducesResponseType(typeof(object), 404)]

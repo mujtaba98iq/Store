@@ -174,7 +174,7 @@ Gates that are easy to miss:
 1. **001-02, rotation.** Removing secrets from the files is not enough. Values committed since `5d19dc9` (2026-04-22) must be treated as public.
 2. **004-05 green in CI.** It is the only test that proves overselling is fixed.
 3. **007-05, rate limiting behind nginx.** Once the nginx proxy committed in `91741dc` is deployed, every client shares the proxy's IP. The auth limiter (5 per minute per IP) would then become 5 logins per minute for the whole site.
-4. **010-02, migrations and seeding.** They run on every start today ([Program.cs:104-105](../../../StoreBackend/RestApi/Program.cs#L104-L105)), including `CatalogSeeder` on a production database.
+4. **010-02, migrations and seeding.** They run on every start today ([Program.cs:44-45](../../../StoreBackend/RestApi/Program.cs#L44-L45)), including `CatalogSeeder` on a production database.
 5. **006-05, the first admin.** A new production database has no administrator, and no API path creates one.
 
 ## Dependencies deliberately not added

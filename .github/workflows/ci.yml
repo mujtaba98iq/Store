@@ -1,0 +1,115 @@
+# STORE-P0-011-06. The job names (backend, frontend, images) are what branch
+# protection (STORE-P0-002-04) requires; renaming one breaks the required check.
+#
+# The secret scan is not here yet: STORE-P0-001-05 adds that job, once 001-03 has
+# taken the known secrets out of the tracked files.
+#
+# No repository secrets are used. Actions are pinned to a commit SHA.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer push to a pull request cancels its superseded run. Each push to main
+# gets its own group (the commit SHA): in a shared group GitHub replaces the
+# pending run even without cancel-in-progress, leaving that commit with no result.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  backend:
+    name: backend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore StoreBackend/StoreBackend.slnx
+
+      - name: Build
+        run: dotnet build StoreBackend/StoreBackend.slnx -c Release --no-restore
+
+      - name: Test
+        run: >-
+          dotnet test StoreBackend/StoreBackend.slnx -c Release --no-build
+          --logger trx --collect "XPlat Code Coverage" --results-directory TestResults
+
+      - name: Upload test results and coverage
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-test-results
+          path: TestResults
+          retention-days: 7
+          if-no-files-found: warn
+
+  frontend:
+    name: frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      NG_CLI_ANALYTICS: false
+    defaults:
+      run:
+        working-directory: Store-frontend
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: Store-frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: Store-frontend/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test -- --watch=false
+
+      - name: Build
+        run: npm run build
+
+  images:
+    name: images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Built to check the Dockerfiles only: nothing is pushed and there is no
+      # registry login. Contexts match Store-deployment/docker-compose.yml.
+      - name: Build backend image
+        run: docker build --file StoreBackend/Dockerfile StoreBackend
+
+      - name: Build frontend image
+        run: docker build --file Store-frontend/Dockerfile Store-frontend

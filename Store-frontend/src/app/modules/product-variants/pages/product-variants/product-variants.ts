@@ -58,8 +58,6 @@ export class ProductVariants {
   }
 
   protected onSearch(event: Event): void {
-      debugger;
-    console.log('search', (event.target as HTMLInputElement).value);
     this.store.setSearch((event.target as HTMLInputElement).value);
   }
 
@@ -88,7 +86,6 @@ export class ProductVariants {
   }
 
   protected retry(): void {
-  debugger;
     this.store.reload();
   }
 

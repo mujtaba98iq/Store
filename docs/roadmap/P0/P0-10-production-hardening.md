@@ -1,20 +1,20 @@
 # P0-10: Harden the production deployment
 
-> **Parent:** STORE-P0-010 · **Children:** 8 · **Status:** Not started · **Launch gate:** Yes
+> **Parent:** STORE-P0-010 · **Children:** 8 · **Status:** IN PROGRESS · **Launch gate:** Yes
 > Basis: `main` at `91741dc` (the formerly staged changes, committed and pushed on 2026-12-26 on top of `adbec17`; line numbers unchanged), inspected 2026-12-26. Markers: ✅ Confirmed · 🔶 Assumption · ⚠ Decision · 🔒 Approval (see [README](README.md)).
 
 ## Child tasks at a glance
 
 | ID | Title | Type | Status | Hard dependencies | Gate | Approval |
 |---|---|---|---|---|---|---|
-| STORE-P0-010-01 | Production profile for the deployment | DevOps | Not started | 001-03 | Yes | — |
-| STORE-P0-010-02 | Run migrations and seeding as explicit steps | Backend, DevOps | Awaiting decision | ⚠ D11 | Yes | ⚠ D11 |
-| STORE-P0-010-03 | Hide the API documentation in production | Backend | Not started | — | Yes | — |
-| STORE-P0-010-04 | Enforce request limits: page size and upload size | Backend, DevOps | Not started | — | Yes | — |
-| STORE-P0-010-05 | Harden the backend container image | DevOps | Not started | — | Yes | — |
-| STORE-P0-010-06 | Harden the nginx edge: TLS and security headers | DevOps | Awaiting decision | ⚠ D11 (soft: 007-05) | Yes | ⚠ D11 |
-| STORE-P0-010-07 | Remove debug statements from the frontend | Frontend | Not started | — | Yes | — |
-| STORE-P0-010-08 | Database backups and a tested restore | DevOps | Awaiting decision | ⚠ D11 (soft: 010-01) | Yes | ⚠ D11 |
+| STORE-P0-010-01 | Production profile for the deployment | DevOps | BLOCKED: Q11 deployment; after 001-03 | 001-03 | Yes | — |
+| STORE-P0-010-02 | Run migrations and seeding as explicit steps | Backend, DevOps | BLOCKED: D11 deferred | ⚠ D11 | Yes | ⚠ D11 |
+| STORE-P0-010-03 | Hide the API documentation in production | Backend | APPROVED (uncommitted) | — | Yes | — |
+| STORE-P0-010-04 | Enforce request limits: page size and upload size | Backend, DevOps | APPROVED code part (uncommitted); nginx part BLOCKED on Q11 | — | Yes | — |
+| STORE-P0-010-05 | Harden the backend container image | DevOps | BLOCKED: Q11 deployment | — | Yes | — |
+| STORE-P0-010-06 | Harden the nginx edge: TLS and security headers | DevOps | BLOCKED: D11 deferred | ⚠ D11 (soft: 007-05) | Yes | ⚠ D11 |
+| STORE-P0-010-07 | Remove debug statements from the frontend | Frontend | APPROVED (uncommitted) | — | Yes | — |
+| STORE-P0-010-08 | Database backups and a tested restore | DevOps | BLOCKED: D11 deferred | ⚠ D11 (soft: 010-01) | Yes | ⚠ D11 |
 
 ---
 
@@ -26,7 +26,7 @@
 | Title | Harden the production deployment |
 | Priority | P0 · launch gate |
 | Type | DevOps |
-| Status | Not started |
+| Status | IN PROGRESS |
 | Approval | ⚠ D11 (how migrations run, where TLS ends, how backups are taken) |
 
 ### Problem description
@@ -46,9 +46,9 @@ None of this is visible in local testing. All of it matters the first day real c
   - `version: '3.8'` (L1).
   - `restart: unless-stopped` is present (L15, L29, L40).
   - No `healthcheck`. `depends_on` has no readiness condition (L27-28, L38-39). No backup service; the data lives only in the `postgres_data` volume (L13-14, L42-43).
-- **Development mode turns on sensitive EF logging.** [Data/DataSetup.cs:40](../../../StoreBackend/Data/DataSetup.cs#L40) enables `EnableSensitiveDataLogging(isDevelopment)`, so in the deployment parameter values are logged.
+- **Development mode turns on sensitive EF logging.** [Data/DataSetup.cs:38](../../../StoreBackend/Data/DataSetup.cs#L38) enables `EnableSensitiveDataLogging(isDevelopment)`, so in the deployment parameter values are logged.
 - **[Program.cs](../../../StoreBackend/RestApi/Program.cs)**
-  - `MapApiReference()` (L75) and `MapOpenApi()` (L102) run in every environment. The Scalar UI also persists the bearer token in the browser ([OpenApiSetup.cs:55-62](../../../StoreBackend/RestApi/Setup/OpenApiSetup.cs#L55-L62)).
+  - `MapApiReference()` (L75) and `MapOpenApi()` (L102) ran in every environment, and the Scalar UI persisted the bearer token in the browser. **Fixed by 010-03:** both are now mapped only in Development and Staging, and the token is kept only in Development ([OpenApiSetup.cs:61-82](../../../StoreBackend/RestApi/Setup/OpenApiSetup.cs#L61-L82)).
   - `EnableAutoMigration()` and `SeedCatalog()` run unconditionally (L104-105).
   - HTTPS redirection runs only outside Development (L77-80).
   - CORS allows only two localhost origins (L54-62). The production SPA is served from the same origin through nginx, so CORS does not apply to it.
@@ -59,7 +59,7 @@ None of this is visible in local testing. All of it matters the first day real c
   - It proxies `/api/` (L10-16) with no `client_max_body_size`, so nginx's default of 1 MB applies.
   - The API accepts images up to 5 MB, with a request limit of 5.5 MB ([FormFileExtensions.cs:10-16](../../../StoreBackend/RestApi/Extensions/FormFileExtensions.cs#L10-L16); [ProductImagesController.cs:24](../../../StoreBackend/RestApi/ProductImages/Controllers/ProductImagesController.cs#L24) and [:60](../../../StoreBackend/RestApi/ProductImages/Controllers/ProductImagesController.cs#L60)).
   - No TLS. No security headers. No `server_tokens off`.
-- **Page size:** `ListingOptions.PageSize` defaults to 10 with no upper bound ([ListingOptions.cs:7](../../../StoreBackend/Sheard/Type/ListingOptions.cs#L7)). The 12 repositories only replace values `<= 0` (for example [OrdersRepository.cs:32](../../../StoreBackend/Data/Orders/OrdersRepository.cs#L32)).
+- **Page size:** `ListingOptions.PageSize` defaulted to 10 with no upper bound, and the repositories only replaced values `<= 0`. **Changed by 010-04:** the size is capped at 200 in one place ([ListingOptions.cs:6-25](../../../StoreBackend/Sheard/Type/ListingOptions.cs#L6-L25)), and all 13 repositories apply it through `Paginate` ([ListingQueryExtensions.cs:6-7](../../../StoreBackend/Sheard/Type/ListingQueryExtensions.cs#L6-L7)).
 - **Frontend debug code**, now pushed in `91741dc`:
   - `debugger;` at [header.ts:92](../../../Store-frontend/src/app/core/layout/header/header.ts#L92) and [product-variants.ts:61](../../../Store-frontend/src/app/modules/product-variants/pages/product-variants/product-variants.ts#L61) and [:91](../../../Store-frontend/src/app/modules/product-variants/pages/product-variants/product-variants.ts#L91)
   - `console.log` at [:62](../../../Store-frontend/src/app/modules/product-variants/pages/product-variants/product-variants.ts#L62)
@@ -154,7 +154,7 @@ No schema change.
 ### Risks and notes
 
 - Turning off auto-migration without a replacement leaves a new release running on an old schema. 010-02 must land with its runbook.
-- Switching to Production enables HTTPS redirection ([Program.cs:77-80](../../../StoreBackend/RestApi/Program.cs#L77-L80)). Behind a TLS-terminating proxy, it needs forwarded headers (007-05), or it can loop or warn.
+- Switching to Production enables HTTPS redirection ([ApiPipelineSetup.cs:51-54](../../../StoreBackend/RestApi/Setup/ApiPipelineSetup.cs#L51-L54)). Behind a TLS-terminating proxy, it needs forwarded headers (007-05), or it can loop or warn.
 
 ---
 
@@ -166,7 +166,7 @@ No schema change.
 | Title | Production profile for the deployment |
 | Priority | P0 · launch gate |
 | Type | DevOps |
-| Status | Not started |
+| Status | BLOCKED: Q11 deployment; after 001-03 |
 | Gate | Yes |
 | Approval | 🔒 creating the application database role on a shared database |
 
@@ -276,7 +276,7 @@ None.
 | Title | Run migrations and seeding as explicit steps |
 | Priority | P0 · launch gate |
 | Type | Backend, DevOps |
-| Status | Awaiting decision |
+| Status | BLOCKED: D11 deferred |
 | Gate | Yes |
 | Approval | ⚠ D11: how migrations run in production |
 
@@ -293,7 +293,7 @@ Every start of the API migrates the database and runs the catalogue seeder.
 
 ✅ Confirmed:
 
-- [Program.cs:104-105](../../../StoreBackend/RestApi/Program.cs#L104-L105) calls `EnableAutoMigration()` and `SeedCatalog()` unconditionally.
+- [Program.cs:44-45](../../../StoreBackend/RestApi/Program.cs#L44-L45) calls `EnableAutoMigration()` and `SeedCatalog()` unconditionally.
 - [DataSetup.cs:22-27](../../../StoreBackend/RestApi/Setup/DataSetup.cs#L22-L27) calls `Database.Migrate()`.
 - [DataSetup.cs:29-38](../../../StoreBackend/RestApi/Setup/DataSetup.cs#L29-L38) runs `CatalogSeeder.SeedAsync`, documented as "safe to run on every start".
 - The seeder ([CatalogSeeder.cs:59-120](../../../StoreBackend/Data/Seeding/CatalogSeeder.cs#L59-L120)) inserts any missing seeded category or product by fixed ID. There is no global soft-delete filter, so soft-deleted seeded rows are not re-inserted.
@@ -313,7 +313,7 @@ Every start of the API migrates the database and runs the catalogue seeder.
 ### Detailed implementation steps
 
 1. Add New (proposed) configuration keys `Database:ApplyMigrationsOnStartup` and `Database:SeedCatalogOnStartup`. Both are `true` in `appsettings.Development.json` and `false` by default.
-2. Wrap [Program.cs:104-105](../../../StoreBackend/RestApi/Program.cs#L104-L105) in checks of those flags.
+2. Wrap [Program.cs:44-45](../../../StoreBackend/RestApi/Program.cs#L44-L45) in checks of those flags.
 3. Implement the chosen option:
    - **A:** a build stage or CI job that produces `efbundle`, plus a compose service or runbook command that runs it with the owner connection string before the backend starts.
    - **B:** a CI artifact `migrations.sql` and a runbook step.
@@ -377,7 +377,7 @@ No schema change. The migration application moves out of the app process. 🔒 E
 | Title | Hide the API documentation in production |
 | Priority | P0 · launch gate |
 | Type | Backend |
-| Status | Not started |
+| Status | APPROVED (uncommitted). Developer 1; independent review PASS by Reviewer 1 (2026-12-26, 3 rounds). Production 404 is met in code; the deployment runs as Development until Q11 (I12). Awaiting the owner's commit approval |
 | Gate | Yes |
 | Approval | — |
 
@@ -389,8 +389,8 @@ The full OpenAPI document and the interactive Scalar UI are public in every envi
 
 ✅ Confirmed:
 
-- [Program.cs:75](../../../StoreBackend/RestApi/Program.cs#L75) calls `app.MapApiReference()`, which uses `MapScalarApiReference` with `.EnablePersistentAuthentication()` ([OpenApiSetup.cs:55-62](../../../StoreBackend/RestApi/Setup/OpenApiSetup.cs#L55-L62)).
-- [Program.cs:102](../../../StoreBackend/RestApi/Program.cs#L102) calls `app.MapOpenApi()`.
+- Before this task, `Program.cs` called `app.MapApiReference()`, which used `MapScalarApiReference` with `.EnablePersistentAuthentication()`, and `app.MapOpenApi()`, both in every environment.
+- Since 010-03, both are mapped by `MapApiDocs()` ([OpenApiSetup.cs:61-82](../../../StoreBackend/RestApi/Setup/OpenApiSetup.cs#L61-L82)), which [Program.cs:40](../../../StoreBackend/RestApi/Program.cs#L40) calls.
 
 🔶 Default routes are `/openapi/v1.json` and `/scalar`. Confirm them on a running instance.
 
@@ -422,29 +422,37 @@ None.
 
 - **Hard:** none.
 - **Soft:** none.
-- **Decisions:** whether staging keeps the docs (the flag option). Not blocking.
+- **Decisions:** whether staging keeps the docs. **Answered by the owner (Q16, 2026-12-26):** serve them in Development and Staging, keep them disabled in Production. Chosen by environment, so no `ApiDocs:Enabled` flag.
 
 ### Acceptance criteria
 
-- [ ] In Production, `GET /openapi/v1.json` and `GET /scalar` return 404.
-- [ ] In Development, both work as today.
+- [x] In Production, `GET /openapi/v1.json` and `GET /scalar` return 404. *(Met in code and tests. The deployment still runs as Development until Q11, so the deployed API keeps serving them until then; see I12 in the tracker.)*
+- [x] In Development, both work as today.
+- [x] In Staging, both are served, without persistent authentication (owner decision Q16; the edge case below).
 
 ### Test scenarios
 
 - **Success:** Development serves both.
 - **Failure:** none expected.
-- **Edge:** with the flag on in staging, the docs show without persistent authentication.
+- **Edge:** in Staging the docs show without persistent authentication (Q16: by environment, no flag).
 - **Security:** an integration test with the environment set to Production asserts 404 on both routes.
 
 ### Definition of Done
 
-- [ ] Reviewed.
-- [ ] A test covers both environments.
-- [ ] Green in CI once 011-06 exists.
+- [x] Reviewed (Reviewer 1, 3 rounds).
+- [x] A test covers both environments, and also Staging and two unlisted environment names.
+- [ ] Green in CI. The 011-06 workflow runs `RestApi.Test`, but has not run on GitHub yet (owner step).
 
 ### Risks and notes
 
 - Hiding the docs is not access control. Endpoint authorization (P0-07) is still what protects the API.
+- **Implemented (2026-12-26, uncommitted).** Developer 1; Reviewer 1; 3 review rounds.
+  - `MapApiDocs()` in `OpenApiSetup.cs` maps the OpenAPI document and the Scalar UI only when the environment is Development or Staging. It is an allow-list, so an environment name nobody planned for gets no docs. `Program.cs` calls it in place of the separate `MapApiReference()` and `MapOpenApi()` calls.
+  - Persistent authentication is turned on only in Development. Bearer is the preferred security scheme in both environments.
+  - `RestApi.Test/ApiDocsTests.cs` has 7 cases. Production, Testing and Prod: `/openapi/v1.json` and `/scalar` return 404, the API's own routes are still mapped, and no route outside `api/` exists. Development and Staging: both are served and the document lists the login route. The Scalar page keeps the token in Development only and names Bearer in both.
+  - Reviewer 1 checked that the tests fail when the allow-list, the persistent-authentication check, the preferred scheme or the controller mapping is broken. RestApi tests: 158 of 158 pass.
+  - `docs/api/README.md` says where the docs exist, and that a staging deployment must set `ASPNETCORE_ENVIRONMENT=Staging`.
+  - The deployment still runs as Development (I12), so this takes effect in the deployed API only after Q11 (010-01).
 
 ---
 
@@ -456,7 +464,7 @@ None.
 | Title | Enforce request limits: page size and upload size |
 | Priority | P0 · launch gate |
 | Type | Backend, DevOps |
-| Status | Not started |
+| Status | APPROVED code part (uncommitted). Developer 1; independent review PASS by Reviewer 1 (2026-12-26, 2 rounds). nginx upload-size part BLOCKED on Q11. Awaiting the owner's commit approval for the code part |
 | Gate | Yes |
 | Approval | — |
 
@@ -472,8 +480,8 @@ Two limits disagree with reality:
 ✅ Confirmed:
 
 - **Page size:**
-  - [ListingOptions.cs:7](../../../StoreBackend/Sheard/Type/ListingOptions.cs#L7): `PageSize { get; init; } = 10`, with no maximum.
-  - All 12 repositories use `pageSize <= 0 ? 10 : pageSize`, with no upper bound (for example [OrdersRepository.cs:32](../../../StoreBackend/Data/Orders/OrdersRepository.cs#L32) and [ProductsRepository.cs:37](../../../StoreBackend/Data/Products/ProductsRepository.cs#L37)).
+  - `ListingOptions.PageSize { get; init; } = 10`, with no maximum (the property is now at [ListingOptions.cs:12](../../../StoreBackend/Sheard/Type/ListingOptions.cs#L12)).
+  - All 12 repositories use `pageSize <= 0 ? 10 : pageSize`, with no upper bound. *(There were 13: `WishlistItemsRepository` is the 13th. 010-04 replaced every copy with `query.Paginate(...)`, for example at [OrdersRepository.cs:24](../../../StoreBackend/Data/Orders/OrdersRepository.cs#L24) and [ProductsRepository.cs:29](../../../StoreBackend/Data/Products/ProductsRepository.cs#L29).)*
   - The frontend itself asks for up to **200** in lookups: `LOOKUP_PAGE_SIZE = 200` in [inventories/api/product-variants.ts:11](../../../Store-frontend/src/app/modules/inventories/api/product-variants.ts#L11) and [product-variants/api/products.ts:11](../../../Store-frontend/src/app/modules/product-variants/api/products.ts#L11), and 100 in [core/services/api/categories.ts:18](../../../Store-frontend/src/app/core/services/api/categories.ts#L18).
 - **Upload size:**
   - [FormFileExtensions.cs:10-16](../../../StoreBackend/RestApi/Extensions/FormFileExtensions.cs#L10-L16): 5 MB per image, and `MaxImageRequestSizeInBytes` = 5 MB + 512 KB, applied with `[RequestSizeLimit]` at [ProductImagesController.cs:24](../../../StoreBackend/RestApi/ProductImages/Controllers/ProductImagesController.cs#L24) and [:60](../../../StoreBackend/RestApi/ProductImages/Controllers/ProductImagesController.cs#L60).
@@ -521,9 +529,9 @@ None.
 
 ### Acceptance criteria
 
-- [ ] `GET /api/products?pageSize=100000` returns at most the cap.
-- [ ] The admin lookup screens that use 200 still work.
-- [ ] Through nginx, a 4.9 MB JPEG upload succeeds, and a 6.5 MB one gets 413.
+- [x] `GET /api/products?pageSize=100000` returns at most the cap. *(Covered by the HTTP test on categories, the direct `ProductsRepository` case and `ProductService` passing the filters through unchanged.)*
+- [x] The admin lookup screens that use 200 still work. *(The cap is 200; the frontend's largest request is 200.)*
+- [ ] Through nginx, a 4.9 MB JPEG upload succeeds, and a 6.5 MB one gets 413. *(nginx part; needs Q11.)*
 
 ### Test scenarios
 
@@ -537,14 +545,28 @@ None.
 
 ### Definition of Done
 
-- [ ] Reviewed.
-- [ ] A unit test for the clamp, and an integration test for the list endpoints.
-- [ ] A manual upload test through the compose stack.
-- [ ] Docs updated.
+- [x] Reviewed (code part: Reviewer 1, 2 rounds).
+- [x] A unit test for the clamp, and an integration test for the list endpoints.
+- [ ] A manual upload test through the compose stack. *(nginx part; needs Q11.)*
+- [x] Docs updated.
 
 ### Risks and notes
 
 - Clamping hides client bugs, while refusing breaks them loudly. Clamping is safer for launch. Revisit once clients are known.
+- **From the 011-01 test audit (2026-12-26, [test-audit.md](../../testing/test-audit.md)):** the oversized-file spec never submits. Make it submit and assert that nothing is uploaded once the server-side limit exists.
+- **Implemented, code part (2026-12-26, uncommitted).** Developer 1; Reviewer 1; 2 review rounds.
+  - `ListingOptions` holds `DefaultPageSize = 10` and `MaxPageSize = 200`. `EffectivePageSize()` serves the default for 0 or less and never more than 200; larger values are clamped, not refused. A value that is not a valid integer still gets the usual 400.
+  - `Offset()` works in `long` and is capped. This fixes I16: a huge page number used to wrap to a negative offset, which PostgreSQL refuses (a 500), or to another page. A page past the data now returns an empty list with the real `totalCount`.
+  - All 13 repositories (the plan said 12) call one helper, `query.Paginate(options)`, in place of their own copies.
+  - A global action filter logs one Information line when a size is clamped, with the requested and served sizes only.
+  - Tests: `Sheard.Test` 1 → 17 and `RestApi.Test` 158 → 182. They cover every size and page case, page 2 and pages past the end over HTTP, the log line, and each of the 13 repositories: at most 200 rows, and exactly 1 row on page 2 of 201. Reviewer 1 ran 25 mutations; the two that survived are noted below.
+  - The response-time scenario is covered by row counts instead of a timing assertion, which would flake. Reviewer 1 agreed.
+  - `docs/api/README.md` documents the limit, how to compute the page count, and pages past the end. The 12 module pages no longer say there is no upper limit.
+- **Left for later (optional, from the review):**
+  - The per-repository page-2 case asks with size 200, so a repository that skipped by the requested size but took the served size would pass (Reviewer 1's mutation R7). The shared `Offset()` is pinned by unit tests. Asking page 2 with `int.MaxValue` closes it.
+  - Removing `Math.Max(Page, 1)` is caught only by the unit tests, because EF InMemory treats a negative `Skip` as 0. The PostgreSQL integration tests (011-02) would cover it.
+  - In `docs/api/README.md:203`, "or nothing" could be read as an empty value (`pageSize=` gets a 400). "Or left it out" is clearer.
+- **Still open:** the nginx upload limit and the manual upload check through compose (Q11).
 
 ---
 
@@ -556,7 +578,7 @@ None.
 | Title | Harden the backend container image |
 | Priority | P0 · launch gate |
 | Type | DevOps |
-| Status | Not started |
+| Status | BLOCKED: Q11 deployment |
 | Gate | Yes |
 | Approval | — |
 
@@ -669,7 +691,7 @@ None. The readiness check runs a trivial query.
 | Title | Harden the nginx edge: TLS and security headers |
 | Priority | P0 · launch gate |
 | Type | DevOps |
-| Status | Awaiting decision |
+| Status | BLOCKED: D11 deferred |
 | Gate | Yes |
 | Approval | ⚠ D11: where TLS ends |
 
@@ -779,7 +801,7 @@ None.
 | Title | Remove debug statements from the frontend |
 | Priority | P0 · launch gate |
 | Type | Frontend |
-| Status | Not started |
+| Status | APPROVED (uncommitted). Developer 2; independent review PASS WITH MINOR COMMENTS by Reviewer 2 (2026-12-26, 1 round, nothing to fix). Awaiting the owner's commit approval |
 | Gate | Yes |
 | Approval | — |
 
@@ -829,9 +851,9 @@ None.
 
 ### Acceptance criteria
 
-- [ ] Searching `Store-frontend/src` for `debugger;` finds nothing outside spec files.
-- [ ] Searching for `console.log` finds nothing outside spec files, or only lines the reviewer accepted.
-- [ ] The production bundle (`ng build`) contains no `debugger` statement.
+- [x] Searching `Store-frontend/src` for `debugger;` finds nothing outside spec files.
+- [x] Searching for `console.log` finds nothing outside spec files, or only lines the reviewer accepted.
+- [x] The production bundle (`ng build`) contains no `debugger` statement.
 
 ### Test scenarios
 
@@ -842,13 +864,20 @@ None.
 
 ### Definition of Done
 
-- [ ] Reviewed.
-- [ ] Specs green.
+- [x] Reviewed.
+- [x] Specs green.
 - [ ] Lint in CI once 011-05 and 011-06 exist.
 
 ### Risks and notes
 
 - This is trivial. Do it early, in wave 1, to keep noise out of later diffs.
+- **Implemented (2026-12-26, uncommitted).**
+  - The `debugger;` lines in `header.ts` and `product-variants.ts`, and the `console.log`, are removed. No other logic changed.
+  - `product-variants.spec.ts` gained a test that clicking "Try again" reloads the list.
+  - Frontend tests went from 247 to 248, all passing; `ng build` succeeds with the 4 existing SCSS budget warnings.
+  - The reviewer's fresh build has no `debugger` in `dist/`. Its only `console.log` is in Angular's own `Console` service.
+- **Accepted by the reviewer:** `main.ts:5` keeps `console.error(err)` from the Angular CLI bootstrap template. It reports bootstrap failures and is not a `console.log`.
+- **Found in review, outside this task:** no spec checks that a signed-out visitor does not see the header's "Orders" link. Removing the signed-in check from `navItems` left all 248 tests passing. This is handed to 011-05, which reviews the frontend specs and adds the missing auth tests.
 
 ---
 
@@ -860,7 +889,7 @@ None.
 | Title | Database backups and a tested restore |
 | Priority | P0 · launch gate |
 | Type | DevOps |
-| Status | Awaiting decision |
+| Status | BLOCKED: D11 deferred |
 | Gate | Yes |
 | Approval | ⚠ D11: how backups are taken; 🔒 restore drills touch real backup data |
 

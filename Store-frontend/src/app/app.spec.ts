@@ -11,9 +11,14 @@ describe('App', () => {
     }).compileComponents();
   });
 
-  it('should create the app', () => {
+  it('should create the app', async () => {
     const fixture = TestBed.createComponent(App);
-    expect(fixture.componentInstance).toBeTruthy();
+    await fixture.whenStable();
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    expect(compiled.querySelector('.shell app-header')).not.toBeNull();
+    expect(compiled.querySelector('.shell router-outlet')).not.toBeNull();
+    expect(compiled.querySelector('app-toast-host')).not.toBeNull();
   });
 
   it('should render the brand in the header', async () => {

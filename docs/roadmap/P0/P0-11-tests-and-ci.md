@@ -1,6 +1,6 @@
 # P0-11: Build a test suite that can be trusted, and CI
 
-> **Parent:** STORE-P0-011 · **Children:** 6 · **Status:** Not started · **Launch gate:** Yes
+> **Parent:** STORE-P0-011 · **Children:** 6 · **Status:** IN PROGRESS · **Launch gate:** Yes
 > Basis: `main` at `91741dc` (= `origin/main`), inspected 2026-12-26. Markers: ✅ Confirmed · 🔶 Assumption · ⚠ Decision · 🔒 Approval (see [README](README.md)).
 > No test was run to write this file: running tests writes `bin/` and `obj/`, which the planning rules forbid. Every statement about a test comes from reading its source.
 
@@ -8,12 +8,12 @@
 
 | ID | Title | Type | Status | Hard dependencies | Gate | Approval |
 |---|---|---|---|---|---|---|
-| STORE-P0-011-01 | Audit what the existing tests actually assert | Testing | Not started | — | Yes | — |
-| STORE-P0-011-02 | PostgreSQL integration-test harness | Testing | Not started | — | Yes | — |
-| STORE-P0-011-03 | Fix the test project wiring | Testing | Not started | — | Yes | 🔒 only if a project is deleted |
-| STORE-P0-011-04 | Tests for the existing critical paths | Testing | Not started | 011-02, 011-03 | Yes | — |
-| STORE-P0-011-05 | Frontend lint and test review | Testing, Frontend | Not started | — (soft: 011-01) | Yes | — |
-| STORE-P0-011-06 | CI pipeline on GitHub Actions | DevOps | Not started | — (soft: 011-03) | Yes | — |
+| STORE-P0-011-01 | Audit what the existing tests actually assert | Testing | APPROVED (uncommitted) | — | Yes | — |
+| STORE-P0-011-02 | PostgreSQL integration-test harness | Testing | BLOCKED: Q1 Docker | — | Yes | — |
+| STORE-P0-011-03 | Fix the test project wiring | Testing | APPROVED (uncommitted) | — | Yes | 🔒 only if a project is deleted |
+| STORE-P0-011-04 | Tests for the existing critical paths | Testing | BLOCKED: after 011-02 | 011-02, 011-03 | Yes | — |
+| STORE-P0-011-05 | Frontend lint and test review | Testing, Frontend | APPROVED (uncommitted) | — (soft: 011-01) | Yes | — |
+| STORE-P0-011-06 | CI pipeline on GitHub Actions | DevOps | APPROVED (uncommitted) | — (soft: 011-03) | Yes | — |
 
 ---
 
@@ -25,7 +25,7 @@
 | Title | Build a test suite that can be trusted, and CI |
 | Priority | P0 · launch gate |
 | Type | Testing |
-| Status | Not started |
+| Status | IN PROGRESS |
 | Approval | 🔒 only if 011-03 deletes a test project |
 
 ### Problem description
@@ -131,7 +131,7 @@ None. Tests use throwaway containers only.
 | Title | Audit what the existing tests actually assert |
 | Priority | P0 · launch gate |
 | Type | Testing |
-| Status | Not started |
+| Status | APPROVED (uncommitted), with two criteria handed to 011-04 and 001-03. Developer 2; independent review PASS by Reviewer 2 (2026-12-26, 2 rounds). Awaiting the owner's commit approval |
 | Gate | Yes |
 | Approval | — |
 
@@ -155,7 +155,7 @@ Examples found while planning. Each is ✅, read in the source:
 
 | Test | What it claims | What it asserts | Verdict |
 |---|---|---|---|
-| [ExceptionHandlingPipelineTests.cs:29-42](../../../StoreBackend/RestApi.Test/ErrorHandling/ExceptionHandlingPipelineTests.cs#L29-L42) | That the exception handler runs first, so the developer exception page can never answer. | It builds its **own** minimal app (`WebApplication.CreateBuilder`, `AddErrorHandling`, `UseExceptionHandler`) with stub endpoints. It never loads `RestApi/Program.cs`. | **Weak.** It proves the handler works when registered first. It would still pass if `Program.cs` moved `UseExceptionHandler()` ([Program.cs:73](../../../StoreBackend/RestApi/Program.cs#L73)) after other middleware. |
+| [ExceptionHandlingPipelineTests.cs:29-42](../../../StoreBackend/RestApi.Test/ErrorHandling/ExceptionHandlingPipelineTests.cs#L29-L42) | That the exception handler runs first, so the developer exception page can never answer. | It builds its **own** minimal app (`WebApplication.CreateBuilder`, `AddErrorHandling`, `UseExceptionHandler`) with stub endpoints. It never loads `RestApi/Program.cs`. | **Weak.** It proves the handler works when registered first. It would still pass if `Program.cs` moved `UseExceptionHandler()` ([ApiPipelineSetup.cs:45](../../../StoreBackend/RestApi/Setup/ApiPipelineSetup.cs#L45)) after other middleware. |
 | [GlobalExceptionHandlerTests.cs:128-142](../../../StoreBackend/RestApi.Test/ErrorHandling/GlobalExceptionHandlerTests.cs#L128-L142) `Answers_every_failure_to_authenticate_in_the_same_words` | That a client cannot tell why sign-in failed. | It builds the exceptions itself and checks that the three 401 bodies are equal. | **Weak.** It never calls `AuthService`. It cannot see the login timing difference (007-04), or that logout answers 401 for an unknown username and 200 for a known one (007-01). |
 | [GlobalExceptionHandlerTests.cs:145-155](../../../StoreBackend/RestApi.Test/ErrorHandling/GlobalExceptionHandlerTests.cs#L145-L155) | That responses never leak the image-store details. | `DoesNotContain` on a literal that is the **real** Cloudinary API key: checked equal to `Cloudinary:ApiKey` in `RestApi/appsettings.json`; value not reproduced here. | **Verifies**, but the test file itself leaks a credential. Replace it with a fake value (001-03). |
 | [ExceptionHandlingPipelineTests.cs:54](../../../StoreBackend/RestApi.Test/ErrorHandling/ExceptionHandlingPipelineTests.cs#L54) and `GlobalExceptionHandlerTests` | That responses never contain connection details. | Asserts the absence of a `Password=…` fragment that matches the real database password in both appsettings files (checked; value not reproduced). | **Verifies**, with the same credential-leak problem. |
@@ -225,10 +225,13 @@ None.
 
 ### Acceptance criteria
 
-- [ ] Every test case has exactly one row: 33 backend rows and 226 frontend rows, or the current counts at the time of the audit.
-- [ ] Every P0-related test has a recorded mutation result. Any "did not fail" result is fixed.
-- [ ] No **misleading** test remains without an action and an owner.
-- [ ] The real credential values are gone from the test files (with 001-03). The scanner from 001-05 confirms it.
+- [x] Every test case has exactly one row: 33 backend rows and 226 frontend rows, or the current counts at the time of the audit. *(64 backend and 248 frontend rows.)*
+- [ ] Every P0-related test has a recorded mutation result. Any "did not fail" result is fixed. *(Partly met.*
+  - *Every P0-related test has a mutation result.*
+  - *The 6 frontend "did not fail" results are fixed.*
+  - *The 3 backend ones need backend test changes, so they are handed to 011-04, with 011-02 for the `Program`-level one.)*
+- [x] No **misleading** test remains without an action and an owner.
+- [x] The real credential values are gone from the test files (with 001-03). *(Done in 001-03 part A, 2026-12-26: counted at 0 by Developer 2 and Reviewer 2. The 001-05 scanner will confirm it once it exists.)*
 
 ### Test scenarios
 
@@ -239,13 +242,33 @@ None.
 
 ### Definition of Done
 
-- [ ] The audit table is reviewed and committed.
-- [ ] The follow-up actions are tracked.
-- [ ] No mutation code reached any commit (check the PR diff).
+- [ ] The audit table is reviewed and committed. *(Reviewed; not committed.)*
+- [x] The follow-up actions are tracked. *(Each is added to its owning task's Risks and notes.)*
+- [x] No mutation code reached any commit (check the PR diff). *(All mutations ran in scratch copies outside the repository.)*
 
 ### Risks and notes
 
 - **This is reading work, and it will feel slow.** Do not skip the mutation step: it is the only proof that a test fails when the behaviour breaks.
+- **Implemented (2026-12-26, uncommitted).**
+  - New [docs/testing/test-audit.md](../../testing/test-audit.md) has one row per test case: 312 rows.
+    - Backend: 64, of which 55 verify and 9 are weak.
+    - Frontend: 248, of which 228 verify, 11 are weak and 9 are misleading.
+  - The 007-08 tests are left out of the audit; they were reviewed under 007-08.
+  - Mutations ran in scratch copies instead of a throwaway branch. The task rules forbid git state changes, and other tasks' uncommitted work shares the working tree.
+- **Fixed here.** These are spec-only edits; no production code changed:
+  - `checkout.spec.ts`: a server field error must appear only beside its own field.
+  - `cart.spec.ts`: the total shown is the API's total, not the line subtotals added up again. The check reads the number, so it does not depend on the currency.
+  - `order-details.spec.ts`: the billed amounts come from the API.
+  - `product-details.spec.ts`: the chosen variant is the one added, not always the first.
+  - `categories.spec.ts` and `products.spec.ts`: "Try again" really reloads. One misleading categories test name was also corrected.
+  - The frontend suite still passes 248/248.
+- **Handed off:**
+  - the refresh spec's "@" username (007-02);
+  - the checkout `shippingAmount: 0` body assertion (005-04, 005-05);
+  - three backend mutations that went unnoticed (011-04);
+  - the credential literals (001-03);
+  - the frontend weak rows (011-05).
+- **Review.** The reviewer counted every case from source and re-checked more than 20 rows. They changed two verdicts to weak, and re-ran the six fixes' mutations and the backend "no" results.
 - **The test file holds the real Cloudinary API key** ([GlobalExceptionHandlerTests.cs:155](../../../StoreBackend/RestApi.Test/ErrorHandling/GlobalExceptionHandlerTests.cs#L155); the value is not reproduced here). It entered history in commit `6785ea1` (2026-09-12). Add both to the 001-01 inventory.
 
 ---
@@ -258,7 +281,7 @@ None.
 | Title | PostgreSQL integration-test harness |
 | Priority | P0 · launch gate |
 | Type | Testing |
-| Status | Not started |
+| Status | BLOCKED: Q1 Docker |
 | Gate | Yes |
 | Approval | — |
 
@@ -273,7 +296,7 @@ The EF Core InMemory provider, already referenced by `RestApi.Test`, has no tran
 - ✅ **Packages are referenced but unused.**
   - `RestApi.Test` references `Testcontainers.PostgreSql` 4.11.0, `Microsoft.AspNetCore.Mvc.Testing` and `Microsoft.EntityFrameworkCore.InMemory` ([RestApi.Test.csproj:16-26](../../../StoreBackend/RestApi.Test/RestApi.Test.csproj#L16-L26)).
   - No test uses any of them.
-- ✅ **Start-up does useful work.** It applies migrations and seeds the catalogue unconditionally ([Program.cs:104-105](../../../StoreBackend/RestApi/Program.cs#L104-L105)). In a test host, migrations therefore run automatically against whatever connection string is configured.
+- ✅ **Start-up does useful work.** It applies migrations and seeds the catalogue unconditionally ([Program.cs:44-45](../../../StoreBackend/RestApi/Program.cs#L44-L45)). In a test host, migrations therefore run automatically against whatever connection string is configured.
 - ✅ **Configuration keys.** The connection string is read from `DB_CONNECTION_STRING` ([ConfigurationKeys.cs](../../../StoreBackend/RestApi/Configration/ConfigurationKeys.cs)). JWT settings come from `Jwt:SecretKey`, `Jwt:Issuer` and `Jwt:Audience` ([AuthConfigurations.cs:26-31](../../../StoreBackend/RestApi/Setup/Auth/AuthConfigurations.cs#L26-L31)). Cloudinary settings come from the `Cloudinary` section.
 - 🔶 **`Program` visibility.** `Program.cs` uses top-level statements and declares no `public partial class Program`. Whether `WebApplicationFactory<Program>` can see it depends on the SDK. Add the declaration if the compiler refuses.
 
@@ -359,6 +382,7 @@ None. The tests run against throwaway containers.
 
 - **Container start-up adds roughly 5–15 seconds per run.** One shared container keeps it to once per run.
 - **Run serially at first.** Parallel test classes against one database need per-class databases. Leave xUnit parallelisation off for the integration collection until the concurrency tests need otherwise.
+- **From the 011-01 test audit (2026-12-26, [test-audit.md](../../testing/test-audit.md)):** prove the unique indexes from `ApplicationDbContextModelTests` and the database-conflict 409 mapping against a real PostgreSQL. The model tests read the EF model only.
 
 ---
 
@@ -370,7 +394,7 @@ None. The tests run against throwaway containers.
 | Title | Fix the test project wiring |
 | Priority | P0 · launch gate |
 | Type | Testing |
-| Status | Not started |
+| Status | APPROVED (uncommitted). Developer 1; independent review PASS by Reviewer 1 (2026-12-26, 2 rounds). Awaiting the owner's commit approval |
 | Gate | Yes |
 | Approval | 🔒 only if a project is deleted |
 
@@ -435,9 +459,9 @@ None.
 
 ### Acceptance criteria
 
-- [ ] Each remaining test project references the project it tests and contains at least one passing test.
-- [ ] `dotnet test` on the solution lists tests from every test project.
-- [ ] Unused packages are removed from the test projects.
+- [x] Each remaining test project references the project it tests and contains at least one passing test.
+- [x] `dotnet test` on the solution lists tests from every test project.
+- [x] Unused packages are removed from the test projects.
 
 ### Test scenarios
 
@@ -455,6 +479,32 @@ None.
 
 - **Merge conflict with the stash.** Bringing in the payments stash (D8) also adds the Domain reference to `Domain.Test.csproj`. Doing both separately risks a conflict, or a duplicated `ProjectReference`, which gives a build warning or error. Do whichever lands first, and have the second one resolve against it.
 - Small task. Do it early, because 011-04 and every Domain unit test in P0 depend on it.
+- **Implemented (2026-12-26, uncommitted).** No project was deleted, so no 🔒 approval was needed.
+  - `Domain.Test.csproj`:
+    - adds the `Domain` reference, written exactly as in the stash;
+    - adds `<Using Include="Xunit" />`;
+    - drops `BCrypt.Net-Next` and `JwtBearer`.
+  - `Sheard.Test.csproj`: option (a). It is now a test project referencing `Sheard`.
+  - `Data.Test.csproj`:
+    - adds `<Using Include="Xunit" />`;
+    - drops BCrypt, JwtBearer, EF Design, EF Relational, Npgsql and `Testcontainers.PostgreSql`. The EF and Npgsql packages still arrive through `Data`.
+    - A container package comes back with 004-01 or 011-02 if `Data.Test` gets database tests.
+  - New `Domain.Test/Carts/CartServiceTests.cs`, with 2 tests:
+    - the variant price wins;
+    - the product price is the fallback.
+    - Both assert the `UnitPrice` that `CartService` hands to `Create`.
+  - New `Sheard.Test/ListingOptionsTests.cs`, with 1 test: the defaults are page size 10 and descending order.
+  - New `Data.Test/ApplicationDbContextModelTests.cs`, with 4 tests:
+    - They cover the unique indexes and filters for Inventory, CartItem, Coupon and Order.
+    - They read EF's design-time model, which `dotnet ef migrations add` generates from.
+    - No database connection is opened.
+- **Results.**
+  - Domain.Test 2/2, Sheard.Test 1/1, Data.Test 4/4, RestApi.Test 57/57.
+  - The solution builds with 0 errors.
+- **Review.** All 13 reviewer mutations were caught: 5 on `CartService`, 2 on `ListingOptions`, 6 on the model. The first round found a false code comment and missing final newlines. Both were fixed and re-reviewed.
+- **Left for later.**
+  - The page-size cap test in `Sheard.Test` comes with 010-04, because the cap does not exist yet. *(Added by 010-04, 2026-12-26: 16 new cases in `ListingOptionsTests`.)*
+  - The model test checks the model code, not the migration files. The reviewer found 0 differences against the latest snapshot.
 
 ---
 
@@ -466,7 +516,7 @@ None.
 | Title | Tests for the existing critical paths |
 | Priority | P0 · launch gate |
 | Type | Testing |
-| Status | Not started |
+| Status | BLOCKED: after 011-02 |
 | Gate | Yes |
 | Approval | — |
 
@@ -487,7 +537,7 @@ This task covers exactly that gap. It must not duplicate tests owned by other ta
 - ✅ **No Domain test exists** on `main` (011-03).
 - ✅ **What needs locking in:**
   - **Cart pricing.** The unit price is resolved on the server, from the variant price with a fallback to the product price (`CartService.ResolveUnitPrice` in [CartService.cs](../../../StoreBackend/Domain/Carts/Services/CartService.cs)).
-  - **Coupons.** The discount rounds to 2 decimals, away from zero ([CouponService.cs](../../../StoreBackend/Domain/Coupons/Services/CouponService.cs) and `Coupon.cs`). The usage limit is consumed atomically by `TryConsume` ([CouponsRepository.cs:181-195](../../../StoreBackend/Data/Coupons/CouponsRepository.cs#L181-L195)).
+  - **Coupons.** The discount rounds to 2 decimals, away from zero ([CouponService.cs](../../../StoreBackend/Domain/Coupons/Services/CouponService.cs) and `Coupon.cs`). The usage limit is consumed atomically by `TryConsume` ([CouponsRepository.cs:171-185](../../../StoreBackend/Data/Coupons/CouponsRepository.cs#L171-L185)).
   - **Order totals** in `OrderService.Checkout` ([OrderService.cs:124-125](../../../StoreBackend/Domain/Orders/Services/OrderService.cs#L124-L125)).
   - **Payments.** Status moves Pending → Paid or Failed, and Paid → Refunded ([PaymentService.cs](../../../StoreBackend/Domain/Payments/Services/PaymentService.cs)).
   - **Order ownership.** Users read only their own orders (`UserOwnerOrAdminPolicy` on `GET /api/orders/{id}`). The audit found no IDOR, and nothing keeps it that way.
@@ -568,6 +618,7 @@ None.
 ### Risks and notes
 
 - The authorization matrix must be updated in the same PR whenever an endpoint is added. That is intended: it forces a decision about who may call it.
+- **From the 011-01 test audit (2026-12-26, [test-audit.md](../../testing/test-audit.md)):** three backend mutations went unnoticed. (1) `ExceptionHandlingPipelineTests` builds its own app, so removing `app.UseExceptionHandler()` from `Program.cs` leaves all 6 cases passing: load the real `Program` (needs 011-02). (2) A constant trace-id value passes `Ties_a_withheld_failure…`: assert that the header matches the logged id. (3) Removing the hung-up-caller branch passes `Says_nothing_to_a_caller_that_has_already_hung_up`: assert the status. Also cover the exception types in `DomainExceptionStatusMap` that have no status test, and `OrderService`.
 
 ---
 
@@ -579,7 +630,7 @@ None.
 | Title | Frontend lint and test review |
 | Priority | P0 · launch gate |
 | Type | Testing, Frontend |
-| Status | Not started |
+| Status | APPROVED (uncommitted). Developer 2; independent review PASS by Reviewer 2 (2026-12-26, 2 rounds). Awaiting the owner's commit approval |
 | Gate | Yes |
 | Approval | — |
 
@@ -644,25 +695,50 @@ None.
 
 ### Acceptance criteria
 
-- [ ] `npm run lint` exits 0 on `main`, and fails on a branch that adds `debugger;`.
-- [ ] Both guards have specs covering allow and redirect, including `returnUrl`.
-- [ ] Every frontend test has a row in the audit table.
+- [x] `npm run lint` exits 0 on `main`, and fails on a branch that adds `debugger;`. *(Proved in a scratch copy, not on a branch.)*
+- [x] Both guards have specs covering allow and redirect, including `returnUrl`.
+- [x] Every frontend test has a row in the audit table. *(307 of 307.)*
 
 ### Test scenarios
 
 - **Success:** lint passes; the guard specs pass.
 - **Failure:** adding `console.log` or `debugger;` makes lint fail. A template `<img>` without `alt` fails the accessibility rule.
-- **Edge:** the admin guard with an expired access token: the documented behaviour, which is a redirect after the refresh attempt fails.
+- **Edge:** the admin guard with an expired access token. *(Corrected 2026-12-26, after the code was read during 011-05.)*
+  - Neither guard checks `exp` or refreshes, so an expired token still passes the guard.
+  - The session is cleared only when an API call gets a 401 and its refresh is refused. The next navigation then redirects to `/login`.
+  - A signed-in non-admin on an admin route is also sent to `/login`, not to a forbidden page.
+  - The specs pin this behaviour (`admin-guard.spec.ts`). It is a UX gap, not a data exposure, because the API rejects the expired token.
 - **Security:** the admin guard is a UX gate only. The test must not imply it protects data; the backend role check does.
 
 ### Definition of Done
 
-- [ ] Reviewed. Lint and tests are green in CI (011-06).
-- [ ] The audit rows are committed.
+- [ ] Reviewed. Lint and tests are green in CI (011-06). *(Reviewed: yes. CI comes with 011-06.)*
+- [ ] The audit rows are committed. *(Not committed; awaiting the owner.)*
 
 ### Risks and notes
 
 - The first lint run on an existing codebase usually finds many template accessibility issues. Fix the errors that affect real users first. Record any temporary rule downgrades with an owner and a date.
+- **Gap found during 010-07 review (2026-12-26):** no spec checks that a signed-out visitor does not see the header's "Orders" link. When the reviewer removed the signed-in check from `navItems` in [header.ts](../../../Store-frontend/src/app/core/layout/header/header.ts), all 248 tests still passed. Add a header spec for it as part of the spec review. The admin-only check is already covered by `admin-orders-access.spec.ts`.
+- **From the 011-01 test audit (2026-12-26, [test-audit.md](../../testing/test-audit.md)):** the audit marks frontend rows weak with owner 011-05. Strengthen them, including the header "Orders" link for a signed-out visitor, `toast-host.spec.ts` "dismisses from the keyboard", the half of `inventories.spec.ts:149` that is never asserted, and retry specs for the inventory and users pages. Guard and session-store specs are already in this task.
+- **Implemented (2026-12-26, uncommitted).** Developer 2; Reviewer 2; 2 review rounds.
+  - **ESLint:**
+    - Added with `ng add angular-eslint@21`: `eslint.config.js`, a `lint` target in `angular.json` and a `lint` script.
+    - New devDependencies: angular-eslint 21.4.0, eslint 10.17.0, @eslint/js 10.0.1 and typescript-eslint 8.59.2. They add 125 packages, all dev-only.
+    - Every generated rule set is kept, including template accessibility. Added: `no-debugger` and `no-console` (which allows `console.error`), both as errors; OnPush is required; the new control flow is required.
+  - **First lint run:** 4 findings, all fixed or justified. There are 3 inline disables, each on the next line only, for one rule, with a reason. `aria-relevant="additions text"`, which is the ARIA default, was removed from the toast host. The reviewer found no hidden accessibility defect.
+  - **New specs** (59 cases): `auth-guard`, `admin-guard`, `auth-store`, `session` and `header`. They test current behaviour; 007-09 extends `auth-store` and `session`.
+  - **The 011-01 rows owned here are done,** including the header “Orders” link for signed-out visitors, the toast keyboard close through the real button, the inventory blank box, and the inventory and users retry buttons.
+  - [docs/testing/test-audit.md](../../testing/test-audit.md) has 371 rows. Frontend: 307 (287 verify, 11 weak, 9 misleading).
+- **Results.**
+  - `npm run lint` exits 0.
+  - The frontend has 307/307 tests in 30 files.
+  - The build succeeds with the 4 existing SCSS budget warnings.
+  - `npm ci` works from the lockfile.
+  - The reviewer ran 52 mutations; 51 were caught, and the one that survived changes no behaviour.
+- **Follow-ups, not P0:**
+  - The guards ignore token expiry (see the corrected Edge line above).
+  - `prettier --check` warns on 28 existing files. Formatting is not part of the lint gate.
+  - `typescript-eslint` could use `^8.59.2` to remove a duplicate 8.x copy.
 
 ---
 
@@ -674,7 +750,7 @@ None.
 | Title | CI pipeline on GitHub Actions |
 | Priority | P0 · launch gate |
 | Type | DevOps |
-| Status | Not started |
+| Status | APPROVED (uncommitted), local part. Developer 2; independent review PASS by Reviewer 2 (2026-12-26, 2 rounds). Owner steps open: open the PR, show red runs, add required checks. Secrets job comes with 001-05. Awaiting the owner's commit approval |
 | Gate | Yes |
 | Approval | — |
 
@@ -755,10 +831,10 @@ None.
 
 ### Acceptance criteria
 
-- [ ] Every pull request to `main` runs all the jobs and shows their status.
-- [ ] A failing test, a lint error or a detected secret turns the pull request red.
-- [ ] CI uses no repository secrets for tests.
-- [ ] A typical run takes under 15 minutes; if it does not, record the time and the plan.
+- [ ] Every pull request to `main` runs all the jobs and shows their status. Owner step: the workflow has not run on GitHub yet.
+- [ ] A failing test, a lint error or a detected secret turns the pull request red. Shown locally: a broken backend test, a broken frontend spec, a lint error and a type error each make the exact CI command exit non-zero (Reviewer 2). The remote demonstration is the owner's; the secret part comes with 001-05.
+- [x] CI uses no repository secrets for tests. All 192 backend tests pass without any appsettings file.
+- [ ] A typical run takes under 15 minutes; if it does not, record the time and the plan. Local estimate about 5 minutes with the jobs in parallel; not yet measured on GitHub. Each job has a 15-minute timeout, so a slower job fails instead of being recorded.
 
 ### Test scenarios
 
@@ -776,12 +852,20 @@ None.
 
 ### Definition of Done
 
-- [ ] The workflow is merged and runs on `main`.
-- [ ] Each failure path was demonstrated once.
-- [ ] The job names were handed to 002-04.
-- [ ] Local reproduction steps are documented.
+- [ ] The workflow is merged and runs on `main`. Owner step.
+- [ ] Each failure path was demonstrated once. Locally yes (backend test, frontend spec, lint, build); on GitHub it is the owner's step; the secret path comes with 001-05.
+- [x] The job names were handed to 002-04: `backend`, `frontend`, `images`, later `secrets`.
+- [x] Local reproduction steps are documented ("Reproduce CI locally" in the root `README.md`).
 
 ### Risks and notes
 
 - **Testcontainers on CI pulls `postgres:15` on each run.** That is acceptable, and it can be cached later if it is slow.
 - **This is the first outward-facing automation.** It runs on GitHub's infrastructure using the repository's code. No production credentials are involved.
+- **Implemented (2026-12-26, Developer 2; Reviewer 2 PASS in round 2).**
+  - New `.github/workflows/ci.yml`. It runs on pull requests to `main` and pushes to `main`, with `permissions: contents: read` and checkouts without persisted credentials. Jobs `backend` (restore, Release build, tests with trx and coverage uploaded even on failure), `frontend` (`npm ci`, lint, `npm test -- --watch=false`, build) and `images` (Docker builds of both images, no push, no login). 15-minute timeouts, no path filters.
+  - Actions pinned to commit SHAs checked with `git ls-remote`: checkout v7.0.1, setup-dotnet v6.1.0, setup-node v7.2.0, upload-artifact v7.0.2.
+  - Concurrency: a newer push to a pull request cancels the older run. Every push to `main` gets its own group (the commit SHA), because GitHub replaces a pending run in a shared group, which would leave a commit with no result.
+  - New `Store-frontend/.nvmrc` (24.13.1, within the engines ranges of Angular 21.2, Vitest and ESLint). `package.json` has no `engines` field, because adding one would rewrite the lockfile.
+  - "Reproduce CI locally" section added to the root `README.md`.
+- **Open:** the secrets job (001-05). The owner opens the pull request, shows a red run, and adds the required checks (002-04). The images job was checked only statically, because Docker is not running here. The frontend image uses `node:22-alpine` while `.nvmrc` says 24; align them in 001-05 or later.
+- **Sequencing:** land 001-03 part A before, or together with, the merge of this workflow. Until then a failing ErrorHandling test could print the real Cloudinary key or database password into the job log and the uploaded test results.

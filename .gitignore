@@ -361,3 +361,9 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# Local environment files hold secrets (STORE-P0-001-03); only the template is tracked.
+.env
+*.env
+.env.*
+!.env.example

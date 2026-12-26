@@ -74,7 +74,7 @@ Every non-deleted entry across all users. Filter by `productId` to count how man
 | `orderBy` | `WishlistItemOrderBy` | no | `CreatedAt` | Only `CreatedAt`/`1`. Ignored in practice |
 | `orderByDirection` | `Asc`\|`Desc` (0\|1) | no | `Desc` | Newest first by default |
 | `page` | number | no | 1 | |
-| `pageSize` | number | no | 10 | No upper limit |
+| `pageSize` | number | no | 10 | Maximum 200; larger values are clamped |
 
 Filters are combined with AND.
 

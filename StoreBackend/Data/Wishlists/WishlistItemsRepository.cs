@@ -21,19 +21,9 @@ public class WishlistItemsRepository(ApplicationDbContext dbContext) : IWishlist
 
         query = ApplyFilters(query, wishlistItemFilters);
         query = ApplyOrdering(query, wishlistItemFilters);
-        query = ApplyPagination(query, wishlistItemFilters);
+        query = query.Paginate(wishlistItemFilters);
 
         return await query.ToListAsync();
-    }
-
-    private static IQueryable<WishlistItem> ApplyPagination(IQueryable<WishlistItem> query, WishlistItemFilters wishlistItemFilters)
-    {
-        var page = wishlistItemFilters.Page <= 0 ? 1 : wishlistItemFilters.Page;
-        var pageSize = wishlistItemFilters.PageSize <= 0 ? 10 : wishlistItemFilters.PageSize;
-
-        var skip = (page - 1) * pageSize;
-
-        return query.Skip(skip).Take(pageSize);
     }
 
     private static IQueryable<WishlistItem> ApplyOrdering(IQueryable<WishlistItem> query, WishlistItemFilters wishlistItemFilters)

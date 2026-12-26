@@ -1,18 +1,18 @@
 # P0-09: Keep order, payment and shipment states consistent
 
-> **Parent:** STORE-P0-009 · **Children:** 6 · **Status:** Awaiting decision · **Launch gate:** Yes
+> **Parent:** STORE-P0-009 · **Children:** 6 · **Status:** BLOCKED · **Launch gate:** Yes
 > Basis: `main` at `91741dc` (= `origin/main`, the owner's commit of the formerly staged changes; line numbers are unchanged), inspected 2026-12-26. Markers: ✅ Confirmed · 🔶 Assumption · ⚠ Decision · 🔒 Approval (see [README](README.md)).
 
 ## Child tasks at a glance
 
 | ID | Title | Type | Status | Hard dependencies | Gate | Approval |
 |---|---|---|---|---|---|---|
-| STORE-P0-009-01 | Confirm the order lifecycle rules | Documentation | Awaiting decision | — | Yes | ⚠ D5 |
-| STORE-P0-009-02 | Make order transitions atomic and race-safe | Backend | Not started | 003-01, 004-01 | Yes | — |
-| STORE-P0-009-03 | Check the payment state before moving an order | Backend | Blocked by decision | 009-01 (soft: 009-02) | Yes | — |
-| STORE-P0-009-04 | Keep the shipment in step with the order | Backend | Blocked by decision | 009-01 (soft: 009-02) | Yes | — |
-| STORE-P0-009-05 | Handle returned and refused shipments | Backend | Blocked by decision | 009-01, 009-04 | Yes | ⚠ D6 |
-| STORE-P0-009-06 | Transition-matrix tests | Testing | Not started | 009-02, 011-02 | Yes | — |
+| STORE-P0-009-01 | Confirm the order lifecycle rules | Documentation | BLOCKED: D5, D6 open parts (Q5–Q8) | — | Yes | ⚠ D5 |
+| STORE-P0-009-02 | Make order transitions atomic and race-safe | Backend | BLOCKED: after 003-01, 004-01 | 003-01, 004-01 | Yes | — |
+| STORE-P0-009-03 | Check the payment state before moving an order | Backend | BLOCKED: after 009-01 | 009-01 (soft: 009-02) | Yes | — |
+| STORE-P0-009-04 | Keep the shipment in step with the order | Backend | BLOCKED: after 009-01 | 009-01 (soft: 009-02) | Yes | — |
+| STORE-P0-009-05 | Handle returned and refused shipments | Backend | BLOCKED: after 009-01, 009-04; D6 | 009-01, 009-04 | Yes | ⚠ D6 |
+| STORE-P0-009-06 | Transition-matrix tests | Testing | BLOCKED: after 009-02, 011-02 | 009-02, 011-02 | Yes | — |
 
 ## STORE-P0-009: Keep order, payment and shipment states consistent
 
@@ -22,7 +22,7 @@
 | Title | Keep order, payment and shipment states consistent |
 | Priority | P0 · launch gate |
 | Type | Backend |
-| Status | Awaiting decision |
+| Status | BLOCKED |
 | Approval | ⚠ D5 (lifecycle rules, 009-01). ⚠ D6 (returns, 009-05). |
 
 ### Problem description
@@ -52,7 +52,7 @@ An order, its payments and its shipment each have their own status. Today they c
 - ✅ `Transition` ([OrderService.cs:275-301](../../../StoreBackend/Domain/Orders/Services/OrderService.cs#L275-L301)) runs these steps:
   1. Check the move against an order read without tracking (`FindOrThrow`, :398-402).
   2. Settle stock at Shipped, release it at Cancelled (:282-290).
-  3. Write the status with an unguarded `ExecuteUpdateAsync` ([OrdersRepository.cs:125-141](../../../StoreBackend/Data/Orders/OrdersRepository.cs#L125-L141)).
+  3. Write the status with an unguarded `ExecuteUpdateAsync` ([OrdersRepository.cs:115-131](../../../StoreBackend/Data/Orders/OrdersRepository.cs#L115-L131)).
   4. Sync payment and shipment (:298).
   Each step commits separately.
 - ✅ `SyncPaymentAndShipment` ([OrderService.cs:308-332](../../../StoreBackend/Domain/Orders/Services/OrderService.cs#L308-L332)):
@@ -172,7 +172,7 @@ None required. A new `OrderStatus` value is stored in the existing integer colum
 | Title | Confirm the order lifecycle rules |
 | Priority | P0 · launch gate |
 | Type | Documentation |
-| Status | Awaiting decision |
+| Status | BLOCKED: D5, D6 open parts (Q5–Q8) |
 | Gate | Yes |
 | Approval | ⚠ D5. Every question below needs the owner's answer. |
 
@@ -301,7 +301,7 @@ None. Q5 option (b) would add a column, to be specified if chosen.
 | Title | Make order transitions atomic and race-safe |
 | Priority | P0 · launch gate |
 | Type | Backend |
-| Status | Not started |
+| Status | BLOCKED: after 003-01, 004-01 |
 | Gate | Yes |
 | Approval | — |
 
@@ -313,10 +313,10 @@ None. Q5 option (b) would add a column, to be specified if chosen.
 
 ### Current implementation
 
-- ✅ `UpdateStatus` and `Cancel` load the order with `FindOrThrow` (`AsNoTracking`, [OrdersRepository.cs:111-116](../../../StoreBackend/Data/Orders/OrdersRepository.cs#L111-L116)), then call `Transition` ([OrderService.cs:254-301](../../../StoreBackend/Domain/Orders/Services/OrderService.cs#L254-L301)).
-- ✅ The status write has no condition on the current status ([OrdersRepository.cs:125-141](../../../StoreBackend/Data/Orders/OrdersRepository.cs#L125-L141)).
+- ✅ `UpdateStatus` and `Cancel` load the order with `FindOrThrow` (`AsNoTracking`, [OrdersRepository.cs:101-106](../../../StoreBackend/Data/Orders/OrdersRepository.cs#L101-L106)), then call `Transition` ([OrderService.cs:254-301](../../../StoreBackend/Domain/Orders/Services/OrderService.cs#L254-L301)).
+- ✅ The status write has no condition on the current status ([OrdersRepository.cs:115-131](../../../StoreBackend/Data/Orders/OrdersRepository.cs#L115-L131)).
 - ✅ Stock moves are read-modify-writes with clamps ([OrderService.cs:338-384](../../../StoreBackend/Domain/Orders/Services/OrderService.cs#L338-L384)).
-- ✅ Payment and shipment updates each commit separately (`ExecuteUpdateAsync` in [PaymentsRepository.cs:145](../../../StoreBackend/Data/Payments/PaymentsRepository.cs#L145) and [ShipmentsRepository.cs:129](../../../StoreBackend/Data/Shipments/ShipmentsRepository.cs#L129)).
+- ✅ Payment and shipment updates each commit separately (`ExecuteUpdateAsync` in [PaymentsRepository.cs:135](../../../StoreBackend/Data/Payments/PaymentsRepository.cs#L135) and [ShipmentsRepository.cs:119](../../../StoreBackend/Data/Shipments/ShipmentsRepository.cs#L119)).
 
 ### Required changes
 
@@ -408,7 +408,7 @@ None.
 | Title | Check the payment state before moving an order |
 | Priority | P0 · launch gate |
 | Type | Backend |
-| Status | Blocked by decision |
+| Status | BLOCKED: after 009-01 |
 | Gate | Yes |
 | Approval | — (implements D5 answers Q2, Q3, Q5) |
 
@@ -532,7 +532,7 @@ None.
 | Title | Keep the shipment in step with the order |
 | Priority | P0 · launch gate |
 | Type | Backend |
-| Status | Blocked by decision |
+| Status | BLOCKED: after 009-01 |
 | Gate | Yes |
 | Approval | — (implements D5 answer Q4) |
 
@@ -651,7 +651,7 @@ None.
 | Title | Handle returned and refused shipments |
 | Priority | P0 · launch gate |
 | Type | Backend |
-| Status | Blocked by decision |
+| Status | BLOCKED: after 009-01, 009-04; D6 |
 | Gate | Yes |
 | Approval | ⚠ D6: what a returned or refused parcel does to the order, the stock and the payment. |
 
@@ -763,6 +763,7 @@ None. `Orders.Status` is an integer column, and value 7 needs no migration. None
 
 - Existing orders stuck at Shipped with a Returned shipment can be moved with the new flow after deployment. List them with 009-04's query.
 - 🔶 If the online-payments work is merged, a Paid online payment on a returned order needs a refund. That follows Q5 and is not automated here.
+- **From the 011-01 test audit (2026-12-26, [test-audit.md](../../testing/test-audit.md)):** when the Returned status is added, add it to the admin-orders status list assertion.
 
 ---
 
@@ -774,7 +775,7 @@ None. `Orders.Status` is an integer column, and value 7 needs no migration. None
 | Title | Transition-matrix tests |
 | Priority | P0 · launch gate |
 | Type | Testing |
-| Status | Not started |
+| Status | BLOCKED: after 009-02, 011-02 |
 | Gate | Yes |
 | Approval | — |
 

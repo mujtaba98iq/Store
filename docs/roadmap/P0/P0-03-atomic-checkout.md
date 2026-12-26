@@ -1,17 +1,17 @@
 # P0-03: Make checkout atomic
 
-> **Parent:** STORE-P0-003 · **Children:** 5 · **Status:** In progress · **Launch gate:** Yes
+> **Parent:** STORE-P0-003 · **Children:** 5 · **Status:** IN PROGRESS · **Launch gate:** Yes
 > Basis: `main` at `91741dc` (= `origin/main`, the owner's commit of the formerly staged changes; line numbers are unchanged), inspected 2026-12-26. Markers: ✅ Confirmed · 🔶 Assumption · ⚠ Decision · 🔒 Approval (see [README](README.md)).
 
 ## Child tasks at a glance
 
 | ID | Title | Type | Status | Hard dependencies | Gate | Approval |
 |---|---|---|---|---|---|---|
-| STORE-P0-003-01 | Add a transaction port in Domain, implemented in Data | Backend | Not started | — | Yes | — |
-| STORE-P0-003-02 | Run checkout in one database transaction | Backend | Not started | 003-01, 004-01 | Yes | — |
-| STORE-P0-003-03 | Serialize concurrent checkouts of the same cart | Backend | Not started | 003-02 | Yes | — |
-| STORE-P0-003-04 | Return 409, not 500, for database conflicts | Backend | Review passed; awaiting owner approval | — | Yes | — |
-| STORE-P0-003-05 | Checkout failure-injection tests on PostgreSQL | Testing | Not started | 003-02, 003-03, 011-02 | Yes | — |
+| STORE-P0-003-01 | Add a transaction port in Domain, implemented in Data | Backend | BLOCKED: Q1 Docker | — | Yes | — |
+| STORE-P0-003-02 | Run checkout in one database transaction | Backend | BLOCKED: after 003-01, 004-01 | 003-01, 004-01 | Yes | — |
+| STORE-P0-003-03 | Serialize concurrent checkouts of the same cart | Backend | BLOCKED: after 003-02 | 003-02 | Yes | — |
+| STORE-P0-003-04 | Return 409, not 500, for database conflicts | Backend | APPROVED (owner-approved, committed `31e0ada`) | — | Yes | — |
+| STORE-P0-003-05 | Checkout failure-injection tests on PostgreSQL | Testing | BLOCKED: after 003-02, 003-03, 011-02 | 003-02, 003-03, 011-02 | Yes | — |
 
 ## STORE-P0-003: Make checkout atomic
 
@@ -21,7 +21,7 @@
 | Title | Make checkout atomic |
 | Priority | P0 · launch gate |
 | Type | Backend |
-| Status | In progress |
+| Status | IN PROGRESS |
 | Approval | None for the parent. No child needs a 🔒 action. |
 
 ### Problem description
@@ -49,10 +49,10 @@ Nothing undoes these. The code says so itself: a stranded redemption "is put rig
   8. Record the payment (:164-169).
   9. Create the shipment (:171-175).
   10. Clear the cart (:179-183).
-- ✅ Every repository method commits on its own: `SaveChangesAsync` in `OrdersRepository.Create` ([OrdersRepository.cs:9-14](../../../StoreBackend/Data/Orders/OrdersRepository.cs#L9-L14)) and `OrderItemsRepository.CreateMany` ([OrderItemsRepository.cs:41-46](../../../StoreBackend/Data/Orders/OrderItemsRepository.cs#L41-L46)), and `ExecuteUpdateAsync` in `CouponsRepository.TryConsume` ([CouponsRepository.cs:181-195](../../../StoreBackend/Data/Coupons/CouponsRepository.cs#L181-L195)).
+- ✅ Every repository method commits on its own: `SaveChangesAsync` in `OrdersRepository.Create` ([OrdersRepository.cs:9-14](../../../StoreBackend/Data/Orders/OrdersRepository.cs#L9-L14)) and `OrderItemsRepository.CreateMany` ([OrderItemsRepository.cs:41-46](../../../StoreBackend/Data/Orders/OrderItemsRepository.cs#L41-L46)), and `ExecuteUpdateAsync` in `CouponsRepository.TryConsume` ([CouponsRepository.cs:171-185](../../../StoreBackend/Data/Coupons/CouponsRepository.cs#L171-L185)).
 - ✅ No `BeginTransaction`, `TransactionScope` or concurrency token exists anywhere in the backend.
-- ✅ `ApplicationDbContext` is registered with `AddDbContext`, which makes it scoped ([Data/DataSetup.cs:38-41](../../../StoreBackend/Data/DataSetup.cs#L38-L41)). Every repository in one request shares one context and one connection, so one explicit transaction can cover them all. `EnableRetryOnFailure` is not configured.
-- ✅ The cart is read with `AsNoTracking` before anything is locked ([CartsRepository.cs:87-92](../../../StoreBackend/Data/Carts/CartsRepository.cs#L87-L92)).
+- ✅ `ApplicationDbContext` is registered with `AddDbContext`, which makes it scoped ([Data/DataSetup.cs:36-39](../../../StoreBackend/Data/DataSetup.cs#L36-L39)). Every repository in one request shares one context and one connection, so one explicit transaction can cover them all. `EnableRetryOnFailure` is not configured.
+- ✅ The cart is read with `AsNoTracking` before anything is locked ([CartsRepository.cs:77-82](../../../StoreBackend/Data/Carts/CartsRepository.cs#L77-L82)).
 - ✅ Database exceptions are not mapped. They fall through to the 500 branch of [GlobalExceptionHandler.cs:119-121](../../../StoreBackend/RestApi/ErrorHandling/GlobalExceptionHandler.cs#L119-L121).
 
 ### Required changes
@@ -145,7 +145,7 @@ None. A transaction and a `SELECT … FOR UPDATE` need no schema change.
 | Title | Add a transaction port in Domain, implemented in Data |
 | Priority | P0 · launch gate |
 | Type | Backend |
-| Status | Not started |
+| Status | BLOCKED: Q1 Docker |
 | Gate | Yes |
 | Approval | — |
 
@@ -248,7 +248,7 @@ None.
 | Title | Run checkout in one database transaction |
 | Priority | P0 · launch gate |
 | Type | Backend |
-| Status | Not started |
+| Status | BLOCKED: after 003-01, 004-01 |
 | Gate | Yes |
 | Approval | — |
 
@@ -262,9 +262,9 @@ Checkout's ten writes commit separately. A failure at step N keeps steps 1 to N�
 
 ### Current implementation
 
-- ✅ The step order is in [OrderService.cs:59-186](../../../StoreBackend/Domain/Orders/Services/OrderService.cs#L59-L186). The coupon is consumed at :99, before the order exists, by an atomic `TryConsume` ([CouponsRepository.cs:181-195](../../../StoreBackend/Data/Coupons/CouponsRepository.cs#L181-L195), called from [CouponService.cs:145-147](../../../StoreBackend/Domain/Coupons/Services/CouponService.cs#L145-L147)).
+- ✅ The step order is in [OrderService.cs:59-186](../../../StoreBackend/Domain/Orders/Services/OrderService.cs#L59-L186). The coupon is consumed at :99, before the order exists, by an atomic `TryConsume` ([CouponsRepository.cs:171-185](../../../StoreBackend/Data/Coupons/CouponsRepository.cs#L171-L185), called from [CouponService.cs:145-147](../../../StoreBackend/Domain/Coupons/Services/CouponService.cs#L145-L147)).
 - ✅ Stock is checked at :83 and reserved at :151-154. Both go through `FindInventoryWithStock` (:404-419), then `ReserveStock` (:386-396) sets `ReservedQuantity = inventory.ReservedQuantity + quantity` (:393). That is a read-modify-write.
-- ✅ `InventoriesRepository.FindByProductVariantId` is a tracked query ([InventoriesRepository.cs:127-133](../../../StoreBackend/Data/Inventories/InventoriesRepository.cs#L127-L133)). EF Core returns the instance it already tracks without refreshing its values (documented identity-resolution behaviour). So the reservation at :393 is computed from the value read at validation time, :83. That widens the race window to the whole checkout.
+- ✅ `InventoriesRepository.FindByProductVariantId` is a tracked query ([InventoriesRepository.cs:117-123](../../../StoreBackend/Data/Inventories/InventoriesRepository.cs#L117-L123)). EF Core returns the instance it already tracks without refreshing its values (documented identity-resolution behaviour). So the reservation at :393 is computed from the value read at validation time, :83. That widens the race window to the whole checkout.
 - ✅ `GenerateOrderNumber` (:442-455) checks for an existing number before the insert, then relies on the unique index on `OrderNumber` (`b.HasIndex("OrderNumber").IsUnique()`, [ApplicationDbContextModelSnapshot.cs:329-330](../../../StoreBackend/Data/Migrations/ApplicationDbContextModelSnapshot.cs#L329-L330)). After 5 clashes it throws `InvalidOperationException`, which becomes a 500 (:454).
 
 ### Required changes
@@ -355,7 +355,7 @@ None.
 | Title | Serialize concurrent checkouts of the same cart |
 | Priority | P0 · launch gate |
 | Type | Backend |
-| Status | Not started |
+| Status | BLOCKED: after 003-02 |
 | Gate | Yes |
 | Approval | — |
 
@@ -366,7 +366,7 @@ A double click, a network retry or two open tabs can send two checkout requests 
 ### Current implementation
 
 - ✅ Each customer has one active cart. The unique index on `Carts.UserId` is filtered by `"DeletedAt" IS NULL` (`ApplicationDbContextModelSnapshot.cs`, `Carts` entity; table at [:74](../../../StoreBackend/Data/Migrations/ApplicationDbContextModelSnapshot.cs#L74)), and [Cart.cs:6-10](../../../StoreBackend/Domain/Carts/Data/Cart.cs#L6-L10) says "A customer keeps a single cart".
-- ✅ `Checkout` reads the cart with `AsNoTracking` ([CartsRepository.cs:87-92](../../../StoreBackend/Data/Carts/CartsRepository.cs#L87-L92)) and takes no lock ([OrderService.cs:61-67](../../../StoreBackend/Domain/Orders/Services/OrderService.cs#L61-L67)).
+- ✅ `Checkout` reads the cart with `AsNoTracking` ([CartsRepository.cs:77-82](../../../StoreBackend/Data/Carts/CartsRepository.cs#L77-L82)) and takes no lock ([OrderService.cs:61-67](../../../StoreBackend/Domain/Orders/Services/OrderService.cs#L61-L67)).
 - ✅ The cart is cleared only at the end (:179-183), by soft-deleting its items ([CartService.cs:131-147](../../../StoreBackend/Domain/Carts/Services/CartService.cs#L131-L147)).
 - 🔶 The frontend shows a spinner while a checkout is in flight (commit `49c7674`, "Add spinner in all button"). Whether it also disables the button was not checked, and a client-side guard is not a defence anyway.
 
@@ -451,7 +451,7 @@ None for option A. Option B would add a new table (proposed name `IdempotencyKey
 | Title | Return 409, not 500, for database conflicts |
 | Priority | P0 · launch gate |
 | Type | Backend |
-| Status | Review passed 2026-12-26 after one fix round (independent reviewer: PASS); awaiting owner approval; not committed |
+| Status | APPROVED. Owner-approved and committed in `31e0ada`. Developer 1; independent review PASS by Reviewer 1 (2026-12-26, 2 rounds) |
 | Gate | Yes |
 | Approval | — |
 
@@ -556,7 +556,7 @@ None.
 | Title | Checkout failure-injection tests on PostgreSQL |
 | Priority | P0 · launch gate |
 | Type | Testing |
-| Status | Not started |
+| Status | BLOCKED: after 003-02, 003-03, 011-02 |
 | Gate | Yes |
 | Approval | — |
 

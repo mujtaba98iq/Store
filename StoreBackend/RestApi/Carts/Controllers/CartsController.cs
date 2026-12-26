@@ -1,3 +1,4 @@
+using Domain.Users;
 using Domain.Carts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -6,7 +7,7 @@ using UseValidator;
 
 namespace RestApi.Carts.Controllers
 {
-    [Authorize(Roles = "User,Admin")]
+    [Authorize(Roles = Roles.UserOrAdmin)]
     [Route("api/[controller]")]
     [ApiController]
     public class CartsController(
@@ -14,7 +15,7 @@ namespace RestApi.Carts.Controllers
         ICartResponseFormatter responseFormatter,
         IAuthorizationService authorizationService) : ControllerBase
     {
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = Roles.Admin)]
         [HttpGet]
         [ProducesResponseType(typeof(CartListResponse), 200)]
         public async Task<IActionResult> GetAll([FromQuery] CartFilters cartFilters)

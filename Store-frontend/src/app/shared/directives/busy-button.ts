@@ -43,6 +43,7 @@ export class BusyButton {
    * Other reasons the button cannot be pressed - a choice not yet made, another
    * write already in flight - which disable it without claiming it is working.
    */
+  // eslint-disable-next-line @angular-eslint/no-input-rename -- prefixed like the selector so it cannot collide with the button's native `disabled`.
   readonly disabled = input(false, { alias: 'appBusyDisabled' });
 
   private readonly host = inject<ElementRef<HTMLButtonElement>>(ElementRef);

@@ -129,7 +129,7 @@ Searches all payments. Soft-deleted payments are never returned.
 | `orderBy` | PaymentOrderBy | Default `CreatedAt`. |
 | `orderByDirection` | `Asc`=0 / `Desc`=1 | Default `Desc`. |
 | `page` | number | 1-based. `<= 0` becomes 1. |
-| `pageSize` | number | Default 10. `<= 0` becomes 10. No maximum. |
+| `pageSize` | number | Default 10. `<= 0` becomes 10. Maximum 200; larger values are clamped. |
 
 All filters combine with AND.
 

@@ -79,7 +79,7 @@ describe('ApiCategoriesService', () => {
   });
 
   it('puts the held list back in step when a category is renamed', async () => {
-    api.list();
+    const lookup = api.list();
     await settle();
     lookupRequests()[0].flush(page([SERUMS]));
     await settle();
@@ -90,11 +90,14 @@ describe('ApiCategoriesService', () => {
 
     const refetch = lookupRequests();
     expect(refetch.length).toBe(1);
-    refetch[0].flush(page([SERUMS]));
+    refetch[0].flush(page([{ ...SERUMS, name: 'Face Serums' }]));
+    await settle();
+
+    expect(lookup.value()?.data.map((category) => category.name)).toEqual(['Face Serums']);
   });
 
   it('puts the held list back in step when a category is removed', async () => {
-    api.list();
+    const lookup = api.list();
     await settle();
     lookupRequests()[0].flush(page([SERUMS]));
     await settle();
@@ -106,6 +109,9 @@ describe('ApiCategoriesService', () => {
     const refetch = lookupRequests();
     expect(refetch.length).toBe(1);
     refetch[0].flush(page([]));
+    await settle();
+
+    expect(lookup.value()?.data).toEqual([]);
   });
 
   /** A write nobody is holding a list for should not provoke a request. */

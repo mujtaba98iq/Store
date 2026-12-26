@@ -21,17 +21,9 @@ public class UsersRepository(ApplicationDbContext dbContext) : IUsersRepository
 
         query = ApplyFilters(query, userFilters);
         query = ApplyOrdering(query, userFilters);
-        query = ApplyPagination(query, userFilters);
+        query = query.Paginate(userFilters);
 
         return await query.ToListAsync();
-    }
-
-    private static IQueryable<User> ApplyPagination(IQueryable<User> query, UserFilters userFilters)
-    {
-        var page = userFilters.Page <= 0 ? 1 : userFilters.Page;
-        var pageSize = userFilters.PageSize <= 0 ? 10 : userFilters.PageSize;
-        var skip = (page - 1) * pageSize;
-        return query.Skip(skip).Take(pageSize);
     }
 
     private static IQueryable<User> ApplyOrdering(IQueryable<User> query, UserFilters userFilters)

@@ -21,19 +21,9 @@ public class CouponsRepository(ApplicationDbContext dbContext) : ICouponsReposit
 
         query = ApplyFilters(query, couponFilters);
         query = ApplyOrdering(query, couponFilters);
-        query = ApplyPagination(query, couponFilters);
+        query = query.Paginate(couponFilters);
 
         return await query.ToListAsync();
-    }
-
-    private static IQueryable<Coupon> ApplyPagination(IQueryable<Coupon> query, CouponFilters couponFilters)
-    {
-        var page = couponFilters.Page <= 0 ? 1 : couponFilters.Page;
-        var pageSize = couponFilters.PageSize <= 0 ? 10 : couponFilters.PageSize;
-
-        var skip = (page - 1) * pageSize;
-
-        return query.Skip(skip).Take(pageSize);
     }
 
     private static IQueryable<Coupon> ApplyOrdering(IQueryable<Coupon> query, CouponFilters couponFilters)

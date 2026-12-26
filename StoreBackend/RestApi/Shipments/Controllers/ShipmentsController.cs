@@ -1,3 +1,4 @@
+using Domain.Users;
 using Domain.Orders;
 using Domain.Shipments;
 using Microsoft.AspNetCore.Authorization;
@@ -12,7 +13,7 @@ namespace RestApi.Shipments.Controllers
     /// all staff-only, and marked so one action at a time. Customers get the reads, and then
     /// only of their own parcels — which is checked against the order, not the role.
     /// </summary>
-    [Authorize(Roles = "User,Admin")]
+    [Authorize(Roles = Roles.UserOrAdmin)]
     [Route("api/[controller]")]
     [ApiController]
     public class ShipmentsController(
@@ -21,7 +22,7 @@ namespace RestApi.Shipments.Controllers
         IShipmentResponseFormatter responseFormatter,
         IAuthorizationService authorizationService) : ControllerBase
     {
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = Roles.Admin)]
         [HttpGet]
         [ProducesResponseType(typeof(ShipmentListResponse), 200)]
         public async Task<IActionResult> GetAll([FromQuery] ShipmentFilters shipmentFilters)
@@ -78,7 +79,7 @@ namespace RestApi.Shipments.Controllers
         /// Opens a parcel for an order that has none. Checkout does this for every order
         /// placed since shipments existed, so this is for the ones placed before that.
         /// </summary>
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = Roles.Admin)]
         [HttpPost]
         [ProducesResponseType(typeof(ShipmentResponse), 201)]
         [ProducesResponseType(typeof(object), 404)]
@@ -100,7 +101,7 @@ namespace RestApi.Shipments.Controllers
         /// Records who is carrying the parcel and under what number. Anything left out keeps
         /// the value it had.
         /// </summary>
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = Roles.Admin)]
         [HttpPatch("{id:guid}")]
         [ProducesResponseType(typeof(ShipmentResponse), 200)]
         [ProducesResponseType(typeof(object), 404)]
@@ -123,7 +124,7 @@ namespace RestApi.Shipments.Controllers
         /// does not follow this one: an order is marked shipped and delivered in its own
         /// right, and doing so brings the parcel with it.
         /// </summary>
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = Roles.Admin)]
         [HttpPatch("{id:guid}/status")]
         [ProducesResponseType(typeof(ShipmentResponse), 200)]
         [ProducesResponseType(typeof(object), 404)]

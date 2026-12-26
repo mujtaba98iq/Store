@@ -223,15 +223,20 @@ describe('ProductDetails', () => {
 
   it('posts the chosen variant and quantity to the cart', async () => {
     start();
-    await flushProduct();
+    await flushProduct(
+      product({ variants: [variant(), variant({ id: 'v2', sku: 'GLOW-SER-50' })] }),
+    );
     flushOwnCart();
 
+    // Not the variant the page preselects.
+    Array.from(element.querySelectorAll<HTMLButtonElement>('.pill'))[1].click();
+    await render();
     buttonLabelled('+')!.click();
     await render();
     buttonLabelled('Add to Cart')!.click();
 
     const request = pendingRequests('/api/carts/me/items', 'POST').at(-1);
-    expect(request?.request.body).toEqual({ productVariantId: 'v1', quantity: 2 });
+    expect(request?.request.body).toEqual({ productVariantId: 'v2', quantity: 2 });
     request?.flush(emptyCart());
     await render();
   });
@@ -271,10 +276,13 @@ describe('ProductDetails', () => {
     start();
     pendingRequests('/api/products/p1', 'GET')
       .at(-1)
-      ?.flush('Gone', { status: 404, statusText: 'Not Found' });
+      ?.flush(null, { status: 404, statusText: 'Not Found' });
     await render();
 
-    expect(element.querySelector('.notice__title')?.textContent).toBeTruthy();
+    expect(element.querySelector('.notice__title')?.textContent?.trim()).toBe(
+      'That item no longer exists.',
+    );
+    expect(element.querySelector('.detail__title')).toBeNull();
   });
 
   it('shows a visitor the sizes, and sends them to sign in rather than to the API', async () => {

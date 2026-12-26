@@ -22,19 +22,9 @@ public class ProductImagesRepository(ApplicationDbContext dbContext) : IProductI
 
         query = ApplyFilters(query, productImageFilters);
         query = ApplyOrdering(query, productImageFilters);
-        query = ApplyPagination(query, productImageFilters);
+        query = query.Paginate(productImageFilters);
 
         return await query.ToListAsync();
-    }
-
-    private static IQueryable<ProductImage> ApplyPagination(IQueryable<ProductImage> query, ProductImageFilters productImageFilters)
-    {
-        var page = productImageFilters.Page <= 0 ? 1 : productImageFilters.Page;
-        var pageSize = productImageFilters.PageSize <= 0 ? 10 : productImageFilters.PageSize;
-
-        var skip = (page - 1) * pageSize;
-
-        return query.Skip(skip).Take(pageSize);
     }
 
     private static IQueryable<ProductImage> ApplyOrdering(IQueryable<ProductImage> query, ProductImageFilters productImageFilters)

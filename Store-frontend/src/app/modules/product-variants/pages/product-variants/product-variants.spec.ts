@@ -456,4 +456,16 @@ describe('ProductVariants', () => {
     expect(element.querySelector('.table')).toBeNull();
     expect(toasts.toasts()).toEqual([]);
   });
+
+  it('refetches a failed listing from the Try again button', async () => {
+    flushProducts();
+    pendingRequests('GET').at(-1)?.flush('nope', { status: 500, statusText: 'Server Error' });
+    await render();
+
+    element.querySelector<HTMLButtonElement>('.notice button')!.click();
+    await flushList(page([variant()]));
+
+    expect(element.querySelector('.notice')).toBeNull();
+    expect(rowSkus()).toEqual(['GLOW-SER-30']);
+  });
 });

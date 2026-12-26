@@ -59,7 +59,7 @@ Lists categories that are not soft-deleted.
 | `orderBy` | `CategoryOrderBy` | no | `CreatedAt` | `CreatedAt`/`1`, `Name`/`2`. Any other value → 400 ProblemDetails |
 | `orderByDirection` | `Asc`\|`Desc` (0\|1) | no | `Desc` | |
 | `page` | number | no | 1 | See [Paging](README.md#paging-sorting-filtering) |
-| `pageSize` | number | no | 10 | No upper limit. To load every category for a menu, pass a large `pageSize` |
+| `pageSize` | number | no | 10 | Maximum 200; larger values are clamped. To load every category for a menu, pass `pageSize=200` and page further if `totalCount` is larger |
 
 Filters are combined with AND.
 

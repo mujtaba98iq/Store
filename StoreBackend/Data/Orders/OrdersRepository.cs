@@ -21,19 +21,9 @@ public class OrdersRepository(ApplicationDbContext dbContext) : IOrdersRepositor
 
         query = ApplyFilters(query, orderFilters);
         query = ApplyOrdering(query, orderFilters);
-        query = ApplyPagination(query, orderFilters);
+        query = query.Paginate(orderFilters);
 
         return await query.ToListAsync();
-    }
-
-    private static IQueryable<Order> ApplyPagination(IQueryable<Order> query, OrderFilters orderFilters)
-    {
-        var page = orderFilters.Page <= 0 ? 1 : orderFilters.Page;
-        var pageSize = orderFilters.PageSize <= 0 ? 10 : orderFilters.PageSize;
-
-        var skip = (page - 1) * pageSize;
-
-        return query.Skip(skip).Take(pageSize);
     }
 
     private static IQueryable<Order> ApplyOrdering(IQueryable<Order> query, OrderFilters orderFilters)

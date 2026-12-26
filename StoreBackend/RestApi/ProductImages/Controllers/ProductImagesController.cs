@@ -1,3 +1,4 @@
+using Domain.Users;
 using Domain.ProductImages;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -6,12 +7,12 @@ using RestApi.Validation;
 
 namespace RestApi.ProductImages.Controllers
 {
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = Roles.Admin)]
     [Route("api/[controller]")]
     [ApiController]
     public class ProductImagesController(IProductImageService productImageService, IProductImageResponseFormatter responseFormatter) : ControllerBase
     {
-        [Authorize(Roles = "User,Admin")]
+        [Authorize(Roles = Roles.UserOrAdmin)]
         [HttpGet]
         public async Task<IActionResult> GetAll([FromQuery] ProductImageFilters productImageFilters)
         {
@@ -43,7 +44,7 @@ namespace RestApi.ProductImages.Controllers
             return CreatedAtAction(nameof(GetById), new { id = productImage.Id }, result);
         }
 
-        [Authorize(Roles = "User,Admin")]
+        [Authorize(Roles = Roles.UserOrAdmin)]
         [HttpGet("{id}")]
         [ProducesResponseType(typeof(ProductImageResponse), 200)]
         public async Task<IActionResult> GetById(Guid id)

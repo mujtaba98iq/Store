@@ -26,19 +26,9 @@ public class ProductsRepository(ApplicationDbContext dbContext) : IProductsRepos
 
         query = ApplyFilters(query, productFilters);
         query = ApplyOrdering(query, productFilters);
-        query = ApplyPagination(query, productFilters);
+        query = query.Paginate(productFilters);
 
         return await query.ToListAsync();
-    }
-
-    private static IQueryable<Product> ApplyPagination(IQueryable<Product> query, ProductFilters productFilters)
-    {
-        var page = productFilters.Page <= 0 ? 1 : productFilters.Page;
-        var pageSize = productFilters.PageSize <= 0 ? 10 : productFilters.PageSize;
-
-        var skip = (page - 1) * pageSize;
-
-        return query.Skip(skip).Take(pageSize);
     }
 
     private static IQueryable<Product> ApplyOrdering(IQueryable<Product> query, ProductFilters productFilters)

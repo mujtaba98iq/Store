@@ -21,19 +21,9 @@ public class PaymentsRepository(ApplicationDbContext dbContext) : IPaymentsRepos
 
         query = ApplyFilters(query, paymentFilters);
         query = ApplyOrdering(query, paymentFilters);
-        query = ApplyPagination(query, paymentFilters);
+        query = query.Paginate(paymentFilters);
 
         return await query.ToListAsync();
-    }
-
-    private static IQueryable<Payment> ApplyPagination(IQueryable<Payment> query, PaymentFilters paymentFilters)
-    {
-        var page = paymentFilters.Page <= 0 ? 1 : paymentFilters.Page;
-        var pageSize = paymentFilters.PageSize <= 0 ? 10 : paymentFilters.PageSize;
-
-        var skip = (page - 1) * pageSize;
-
-        return query.Skip(skip).Take(pageSize);
     }
 
     private static IQueryable<Payment> ApplyOrdering(IQueryable<Payment> query, PaymentFilters paymentFilters)

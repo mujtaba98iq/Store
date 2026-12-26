@@ -20,7 +20,7 @@ namespace RestApi.Users.Controllers
     [ApiController]
     public class UsersController(IUserService userService, IUserResponseFormatter responseFormatter, IAuthorizationService authorizationService) : ControllerBase
     {
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = Roles.Admin)]
         [HttpGet]
         [ProducesResponseType(typeof(UserListResponse), 200)]
         public async Task<IActionResult> GetAll([FromQuery] UserFilters userFilters)
@@ -29,7 +29,7 @@ namespace RestApi.Users.Controllers
             return Ok(responseFormatter.Many(result.Data, result.TotalCount));
         }
 
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = Roles.Admin)]
         [HttpPost]
         [ProducesResponseType(typeof(UserResponse), 201)]
         [ProducesResponseType(typeof(object), 409)]
@@ -55,7 +55,7 @@ namespace RestApi.Users.Controllers
         }
 
 
-        [Authorize(Roles = "User,Admin")]
+        [Authorize(Roles = Roles.UserOrAdmin)]
         [HttpGet("{id}")]
         public async Task<IActionResult> GetById(Guid id)
         {
@@ -71,7 +71,7 @@ namespace RestApi.Users.Controllers
                 : Ok(responseFormatter.One(user));
         }
 
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = Roles.Admin)]
         [HttpPatch("{userId}")]
         [ProducesResponseType(typeof(UserResponse), 200)]
         [ProducesResponseType(typeof(object), 404)]
@@ -91,7 +91,7 @@ namespace RestApi.Users.Controllers
             return Ok(responseFormatter.One(updatedUser));
         }
 
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = Roles.Admin)]
         [HttpDelete("{userId}")]
         [ProducesResponseType(204)]
         [ProducesResponseType(typeof(object), 400)]

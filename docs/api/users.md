@@ -22,7 +22,7 @@ The controller has **no** class-level `[Authorize]`. Each action carries its own
 |---|---|---|---|
 | `id` | string (uuid) | no | Typed `string` in C#, lowercase GUID text |
 | `username` | string | no | Case-sensitive. Login matches it exactly |
-| `role` | string | no | Free text as stored. Authorization recognises exactly `"User"` and `"Admin"` (case-sensitive). See quirks |
+| `role` | string | no | `"User"` or `"Admin"`. Create and update accept nothing else; a row written before that rule may still hold another value. See quirks |
 | `createdAt` | string (date-time, UTC) | no | See [Dates and times](README.md#dates-and-times) for when a `Z` is present |
 | `updatedAt` | string (date-time, UTC) | yes | Set by PATCH only. Login, refresh and delete don't touch it |
 | `createdById` | string | no | Id of the admin who created the account (uuid text). The service falls back to `"1"` when no creator is given, which can't happen through this API |
@@ -76,7 +76,7 @@ Lists **non-deleted** users matching the filters, one page at a time.
 | `orderBy` | `UserOrderBy` | no | `CreatedAt` (1) | `CreatedAt`/`1` or `Username`/`2` |
 | `orderByDirection` | `Asc`/`Desc` or `0`/`1` | no | `Desc` | |
 | `page` | number | no | `1` | 1-based. `<= 0` is treated as `1` |
-| `pageSize` | number | no | `10` | `<= 0` is treated as `10`. No maximum |
+| `pageSize` | number | no | `10` | `<= 0` is treated as `10`. Maximum 200; larger values are clamped |
 
 `totalCount` applies the same filters (excluding deleted users) without paging.
 
@@ -95,7 +95,7 @@ Lists **non-deleted** users matching the filters, one page at a time.
   "data": [
     {
       "id": "3f2a6c1e-8a57-4c1b-9d7e-1b2f0c9a4e11",
-      "username": "hussen@store.iq",
+      "username": "user@example.com",
       "role": "User",
       "createdAt": "2026-09-20T08:12:44.512311",
       "updatedAt": null,
@@ -117,7 +117,7 @@ Lists **non-deleted** users matching the filters, one page at a time.
 
 ### POST /api/Users
 
-Creates an account. The password is stored as a BCrypt hash. `createdById` is the calling admin's id. The username must not belong to another **non-deleted** user: exact, case-sensitive comparison, so `Ali` and `ali` can coexist, and a soft-deleted user's name can be reused. There is no unique index in the database, so two simultaneous creates with the same name can both succeed. The role is stored as sent, with no check.
+Creates an account. The password is stored as a BCrypt hash. `createdById` is the calling admin's id. The username must not belong to another **non-deleted** user: exact, case-sensitive comparison, so `Ali` and `ali` can coexist, and a soft-deleted user's name can be reused. There is no unique index in the database, so two simultaneous creates with the same name can both succeed. The role must be exactly `"User"` or `"Admin"`.
 
 **Access:** Admin only.
 
@@ -127,10 +127,10 @@ Creates an account. The password is stored as a BCrypt hash. `createdById` is th
 |---|---|---|---|
 | `username` | string | yes | Min 3 chars. If this user needs to use `/api/Auth/refresh`, it must look like an email address (see [auth.md quirks](auth.md#known-quirks)) |
 | `password` | string | yes | Min 6 chars |
-| `role` | string | yes | Send exactly `"User"` or `"Admin"`. Any other non-empty string is accepted and gives an account that can sign in but passes no role check |
+| `role` | string | yes | Exactly `"User"` or `"Admin"`, case-sensitive |
 
 ```json
-{ "username": "hussen@store.iq", "password": "secret123", "role": "User" }
+{ "username": "user@example.com", "password": "secret123", "role": "User" }
 ```
 
 **Validation** (`CreateUserRequestValidator`, bare array. Every failing rule adds its message):
@@ -144,6 +144,7 @@ Creates an account. The password is stored as a BCrypt hash. `createdById` is th
 | `password` | not whitespace | `Password cannot be empty or whitespace.` |
 | `password` | length ≥ 6 | `Password must be at least 6 characters long.` |
 | `role` | not empty/whitespace | `Role cannot be empty.` |
+| `role` | exactly `User` or `Admin` | `Role must be User or Admin.` |
 
 A property that is missing from the JSON, or explicitly `null`, fails model binding first. That gives ProblemDetails 400 (`"$": ["JSON deserialization ... missing required properties ..."]` or `"<Field>": ["The <Field> field is required."]`), not the array.
 
@@ -162,7 +163,7 @@ A property that is missing from the JSON, or explicitly `null`, fails model bind
 ```json
 {
   "id": "3f2a6c1e-8a57-4c1b-9d7e-1b2f0c9a4e11",
-  "username": "hussen@store.iq",
+  "username": "user@example.com",
   "role": "User",
   "createdAt": "2026-09-24T14:10:03.2718451Z",
   "updatedAt": null,
@@ -213,7 +214,7 @@ Partially updates a user. Every field is optional: **omitted or `null` means "le
 |---|---|---|---|
 | `username` | string \| null | no | Min 3 chars when non-empty. See quirks: `""` is accepted and **sets an empty username** |
 | `password` | string \| null | no | Min 6 chars when non-empty. `""` is accepted and **sets the password to empty**, which then can't sign in, because login requires ≥ 6 chars |
-| `role` | string \| null | no | Not validated at all. `""` or any text is stored as-is |
+| `role` | string \| null | no | Exactly `"User"` or `"Admin"`, case-sensitive. `""` is refused |
 
 ```json
 { "role": "Admin" }
@@ -225,6 +226,7 @@ Partially updates a user. Every field is optional: **omitted or `null` means "le
 |---|---|---|
 | `username` | length ≥ 3, only when not null/empty | `Username must be at least 3 characters long.` |
 | `password` | length ≥ 6, only when not null/empty | `Password must be at least 6 characters long.` |
+| `role` | exactly `User` or `Admin`, only when not null | `Role must be User or Admin.` |
 
 **Responses:**
 
@@ -267,8 +269,8 @@ Soft-deletes a user: sets `deletedAt` / `deletedById`. The user disappears from 
 ## Known quirks
 
 - **GET by id and PATCH reach soft-deleted users.** `UsersRepository.FindById` uses `FindAsync` without the `DeletedAt == null` filter. `GET /api/Users/{id}` returns a deleted user with 200, and the response has no field that says so. PATCH edits one successfully, and its username clash check ignores deleted users. The list endpoint and DELETE do skip them.
-- **PATCH with empty strings writes empty values.** The validator skips empty strings, but the service treats anything non-`null` as a change. `{"username": ""}` sets an empty username. `{"password": ""}` sets the password to the BCrypt hash of `""`, and nobody can sign in with it because login demands ≥ 6 chars. `{"role": ""}` removes every role. The frontend should send `null` or omit fields it isn't changing, and never send `""`.
-- **Role is unchecked free text** on create and update. `"admin"`, `"Customer"` and `" Admin"` are all stored. Such accounts can sign in but fail every `[Authorize(Roles=...)]` check, because role matching is exact and case-sensitive. Offer only `User` / `Admin` in the UI.
+- **PATCH with empty strings writes empty values.** The validator skips empty strings, but the service treats anything non-`null` as a change. `{"username": ""}` sets an empty username. `{"password": ""}` sets the password to the BCrypt hash of `""`, and nobody can sign in with it because login demands ≥ 6 chars. (`role` is the exception: `""` gets 400.) The frontend should send `null` or omit fields it isn't changing, and never send `""`.
+- **Stored roles are not guaranteed.** Create and update accept only `User` and `Admin`, but there is no database constraint and older rows have not been checked. An account with another value (say `admin`) can sign in but fails every role check, because matching is exact and case-sensitive.
 - **Username uniqueness is case-sensitive and not enforced by the database.** `Ali` and `ali` are different accounts, and concurrent creates can duplicate a name.
 - **Usernames without `@` can't refresh tokens** (see [auth.md](auth.md#known-quirks)). Nothing on create warns about this.
 - `username` / `role` list filters don't escape `%` and `_`.

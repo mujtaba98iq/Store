@@ -17,8 +17,8 @@ public partial class CloudinaryImageStorageService(
 
     private readonly CloudinarySettings settings = options.Value;
 
-    // Built on first use so a missing Cloudinary configuration only fails the
-    // requests that actually store images, not every request of the module.
+    // Built on first use. Start-up already refuses an incomplete configuration
+    // (CloudinarySetup), so the check in CreateClient is only a backstop.
     private readonly Lazy<Cloudinary> client = new(() => CreateClient(options.Value));
 
     public async Task<ImageStorageResult> Upload(UploadImageParams uploadImageParams)

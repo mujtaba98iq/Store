@@ -42,9 +42,13 @@ describe('ToastHost', () => {
   it('gives each kind its own class so it reads at a glance', () => {
     toasts.success('Product created successfully.');
     toasts.info('Noted.');
+    toasts.warning('Careful.');
+    toasts.error('Refused.');
     render();
 
     expect(rendered().map((toast) => toast.classes)).toEqual([
+      expect.stringContaining('toast--error'),
+      expect.stringContaining('toast--warning'),
       expect.stringContaining('toast--info'),
       expect.stringContaining('toast--success'),
     ]);
@@ -70,6 +74,10 @@ describe('ToastHost', () => {
 
     const close = element.querySelector<HTMLButtonElement>('.toast__close');
     expect(close?.getAttribute('aria-label')).toBe('Dismiss notification');
+    // A real button is what gets focus and Enter/Space from the browser for free.
+    expect(close?.tagName).toBe('BUTTON');
+    expect(close?.type).toBe('button');
+    expect(close?.tabIndex).toBe(0);
 
     close!.click();
     render();
@@ -83,7 +91,7 @@ describe('ToastHost', () => {
     render();
 
     element
-      .querySelector('.toast')!
+      .querySelector('.toast__close')!
       .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     render();
 

@@ -1,3 +1,4 @@
+using Domain.Users;
 using FluentValidation;
 using UseValidatorExtension.FluentValidation;
 
@@ -26,6 +27,8 @@ public class CreateUserRequestValidator : BaseValidator<CreateUserRequest>
         RuleFor(x => x.Role)
             .NotNull()
             .NotEmpty()
-            .WithMessage("Role cannot be empty.");
+            .WithMessage("Role cannot be empty.")
+            .Must(Roles.IsValid)
+            .WithMessage("Role must be User or Admin.");
     }
 }

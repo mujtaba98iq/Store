@@ -153,6 +153,12 @@ describe('Inventories', () => {
     min!.value = '0';
     min!.dispatchEvent(new Event('input'));
 
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    const floorOnly = await flushList(page([inventory()]));
+
+    expect(floorOnly?.request.params.get('MinQuantity')).toBe('0');
+    expect(floorOnly?.request.params.has('MaxQuantity')).toBe(false);
+
     const max = element.querySelector<HTMLInputElement>('#inventory-max');
     max!.value = '50';
     max!.dispatchEvent(new Event('input'));
@@ -421,5 +427,17 @@ describe('Inventories', () => {
     expect(element.querySelector('.notice')).not.toBeNull();
     expect(element.querySelector('.table')).toBeNull();
     expect(toasts.toasts()).toEqual([]);
+  });
+
+  it('refetches a failed listing from the Try again button', async () => {
+    flushVariants();
+    pendingRequests('GET').at(-1)?.flush('nope', { status: 500, statusText: 'Server Error' });
+    await render();
+
+    element.querySelector<HTMLButtonElement>('.notice button')!.click();
+    await flushList(page([inventory()]));
+
+    expect(element.querySelector('.notice')).toBeNull();
+    expect(rowSkus()).toEqual(['GLOW-SER-30']);
   });
 });

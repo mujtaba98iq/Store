@@ -60,12 +60,13 @@ describe('BusyButton', () => {
   });
 
   it('gives the ring the colour the label was wearing', () => {
+    button.style.color = 'rgb(10, 20, 30)';
     host.saving.set(true);
     render();
 
     // Read off the button before the label went transparent - inheriting would
     // have left the ring as invisible as the text it stands in for.
-    expect((ring() as HTMLElement).style.color).not.toBe('');
+    expect((ring() as HTMLElement).style.color).toBe('rgb(10, 20, 30)');
   });
 
   it('keeps the label in place so the button does not change size', () => {

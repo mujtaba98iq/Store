@@ -1,3 +1,4 @@
+using Domain.Users;
 using Domain.Inventories;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -6,12 +7,12 @@ using UseValidator;
 
 namespace RestApi.Inventories.Controllers
 {
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = Roles.Admin)]
     [Route("api/[controller]")]
     [ApiController]
     public class InventoriesController(IInventoryService inventoryService, IInventoryResponseFormatter responseFormatter) : ControllerBase
     {
-        [Authorize(Roles = "User,Admin")]
+        [Authorize(Roles = Roles.UserOrAdmin)]
         [HttpGet]
         public async Task<IActionResult> GetAll([FromQuery] InventoryFilters inventoryFilters)
         {
@@ -38,7 +39,7 @@ namespace RestApi.Inventories.Controllers
             return CreatedAtAction(nameof(GetById), new { id = inventory.Id }, result);
         }
 
-        [Authorize(Roles = "User,Admin")]
+        [Authorize(Roles = Roles.UserOrAdmin)]
         [HttpGet("{id}")]
         [ProducesResponseType(typeof(InventoryResponse), 200)]
         public async Task<IActionResult> GetById(Guid id)
@@ -49,7 +50,7 @@ namespace RestApi.Inventories.Controllers
                 : Ok(responseFormatter.One(inventory));
         }
 
-        [Authorize(Roles = "User,Admin")]
+        [Authorize(Roles = Roles.UserOrAdmin)]
         [HttpGet("product-variant/{productVariantId}")]
         [ProducesResponseType(typeof(InventoryResponse), 200)]
         public async Task<IActionResult> GetByProductVariantId(Guid productVariantId)

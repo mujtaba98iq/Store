@@ -95,8 +95,6 @@ export class Header {
   ]);
 
 protected readonly navItems = computed(() => {
-  debugger;
-
   return this.allNavItems().filter(
     item =>
       (!item.adminOnly || this.auth.isAdmin()) &&

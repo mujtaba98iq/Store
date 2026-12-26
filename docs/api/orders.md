@@ -166,7 +166,7 @@ Searches all orders. Soft-deleted orders are never returned.
 | `orderBy` | OrderOrderBy | Default `CreatedAt`. |
 | `orderByDirection` | `Asc`=0 / `Desc`=1 | Default `Desc`. |
 | `page` | number | 1-based. `<= 0` becomes 1. |
-| `pageSize` | number | Default 10. `<= 0` becomes 10. No maximum. |
+| `pageSize` | number | Default 10. `<= 0` becomes 10. Maximum 200; larger values are clamped. |
 
 All filters combine with AND.
 
@@ -230,7 +230,7 @@ Places the caller's cart as an order. The steps run in this order:
 1. **Load the cart** of the caller (by token id). No cart row → 404. Only non-deleted lines count, taken in the order they were added. No lines → 400.
 2. **Check every line before writing anything.** For each line: the variant must exist and not be soft-deleted (404), must be `isActive` (409), its product must exist (404), and the variant's inventory must have `availableQuantity` (`quantity - reservedQuantity`) of at least the line quantity. A missing inventory row counts as out of stock (409). The product name and variant SKU are copied here.
 3. **Price the lines.** Line total = `quantity × cartLine.unitPrice`, with a line discount of `0`. The unit price comes from the **cart line**, which was set from the catalogue when the item was last added or its quantity last updated (`/api/Carts`), not re-read now. `subtotal` = sum of line totals.
-4. **Redeem the coupon** if `couponCode` is non-blank (null, `""` and whitespace mean no coupon). The code is trimmed and upper-cased, then looked up. It must exist and not be soft-deleted, be active, `startDate <= now <= endDate`, have redemptions left, and `subtotal >= minimumOrderAmount` (when set). Its usage count is then incremented atomically, which is the only place a coupon use is spent. Discount: a percentage is `round(subtotal × value / 100, 2, away from zero)`, a fixed amount is the value. Either is capped at `maximumDiscountAmount` (when set) and clamped to `[0, subtotal]`. A code that fails any check **stops the checkout**. It is never silently dropped. The intended pre-check is [`POST /api/Coupons/preview`](coupons.md), but that endpoint is currently **Admin only** (see Known quirks), so for a customer the checkout call itself is the only check.
+4. **Redeem the coupon** if `couponCode` is non-blank (null, `""` and whitespace mean no coupon). The code is trimmed and upper-cased, then looked up. It must exist and not be soft-deleted, be active, `startDate <= now <= endDate`, have redemptions left, and `subtotal >= minimumOrderAmount` (when set). Its usage count is then incremented atomically, which is the only place a coupon use is spent. Discount: a percentage is `round(subtotal × value / 100, 2, away from zero)`, a fixed amount is the value. Either is capped at `maximumDiscountAmount` (when set) and clamped to `[0, subtotal]`. A code that fails any check **stops the checkout**. It is never silently dropped. The intended pre-check is [`POST /api/Coupons/preview`](coupons.md#post-apicouponspreview) (User or Admin, rate-limited to 20 per minute per user).
 5. **Sanity-check amounts** (defensive, unreachable through validated input): discount ≥ 0, shipping ≥ 0, discount ≤ subtotal.
 6. **Write the order** (status `Pending`, `totalAmount = subtotal - discountAmount + shippingAmount`, generated `orderNumber`) together with its shipping address, then write all lines.
 7. **Reserve stock**: for each line, re-check availability, then `reservedQuantity += quantity`. On-hand `quantity` is not changed until the order ships.
@@ -481,7 +481,6 @@ Status names in messages are the enum names.
 - **No idempotency on checkout.** Two concurrent submits can both pass the checks and create two orders from the same cart. A sequential double-submit gets `400 "Cannot check out an empty cart."` on the second call, because the first one cleared the cart. Disable the button while the request is in flight.
 - **Cart prices can be stale.** Lines are billed at the unit price stored on the cart line when it was last added or updated, not at the current catalogue price. A customer who left an item in the cart for weeks pays the old price, whether it went up or down.
 - **The client sets `shippingAmount`.** Any value `>= 0`, including `0`, is accepted. Nothing on the server works out shipping.
-- **Customers can't preview a coupon.** Checkout's design assumes the basket page calls `POST /api/Coupons/preview` first. But `CouponsController` is `[Authorize(Roles = "Admin")]` at class level, and the preview action's `User,Admin` doesn't lift that, so a `User` token gets 403. A bad code surfaces only as a checkout error (404/409/400 above). Map those messages back to the coupon field.
 - **Cancelling doesn't give back the coupon use.** The coupon's used count is not decremented on cancel.
 - **Cancelling doesn't refund.** A `Paid` payment stays `Paid` on a cancelled order. Only `Pending` payments are failed.
 - **Cancelling leaves the shipment `Pending`.** See [shipments.md → Known quirks](shipments.md#known-quirks).
@@ -491,4 +490,4 @@ Status names in messages are the enum names.
 - **Admins cannot use `/cancel` on other users' orders.** There is no Admin bypass in the service. Admins must use `PATCH /{id}/status` with `6`.
 - **No concurrency guard on transitions.** Status updates are unconditional `UPDATE`s. Two simultaneous transitions (for example two cancels) can both pass the transition check, so reserved stock can be released twice. The release is clamped at 0, so it cannot go negative.
 - **Line order within an order is not guaranteed.** Items are sorted by `createdAt`, but every line of an order shares the same timestamp, so the order the lines come back in is up to the database.
-- **List responses are heavy.** Every `OrderResponse` in `GET /api/Orders` and `/me` embeds all lines, the address, every payment and the shipment. With no `pageSize` cap, a large page is expensive.
+- **List responses are heavy.** Every `OrderResponse` in `GET /api/Orders` and `/me` embeds all lines, the address, every payment and the shipment. A page of up to 200 orders is still expensive.

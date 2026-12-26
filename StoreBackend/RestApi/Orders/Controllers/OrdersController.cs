@@ -1,3 +1,4 @@
+using Domain.Users;
 using Domain.Orders;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -6,7 +7,7 @@ using UseValidator;
 
 namespace RestApi.Orders.Controllers
 {
-    [Authorize(Roles = "User,Admin")]
+    [Authorize(Roles = Roles.UserOrAdmin)]
     [Route("api/[controller]")]
     [ApiController]
     public class OrdersController(
@@ -14,7 +15,7 @@ namespace RestApi.Orders.Controllers
         IOrderResponseFormatter responseFormatter,
         IAuthorizationService authorizationService) : ControllerBase
     {
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = Roles.Admin)]
         [HttpGet]
         [ProducesResponseType(typeof(OrderListResponse), 200)]
         public async Task<IActionResult> GetAll([FromQuery] OrderFilters orderFilters)
@@ -96,7 +97,7 @@ namespace RestApi.Orders.Controllers
         /// Moves an order along its lifecycle. Staff only, because shipping is what turns a
         /// reservation into a real deduction from stock.
         /// </summary>
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = Roles.Admin)]
         [HttpPatch("{id:guid}/status")]
         [ProducesResponseType(typeof(OrderResponse), 200)]
         [ProducesResponseType(typeof(object), 404)]

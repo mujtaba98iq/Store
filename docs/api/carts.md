@@ -69,7 +69,7 @@ Every `me` route acts on the cart that belongs to the user id in the token. No r
   3. If the variant has its own `price`, that is the unit price.
   4. Otherwise the product's `price` is used. If the product has no price either: 409 `Product variant {id} has no price.` (If the product row is missing: 404 `Product with ID {productId} not found`.)
 - `unitPrice` is then stored on the line. Reading the cart (`GET /me`, `GET /{id}`, list) **never reprices**: a catalogue price change shows up on a line only after that line is written again (added to again or PATCHed).
-- `subtotal = quantity * unitPrice`, `totalAmount = sum(subtotal)`. There is no tax, shipping or discount in the cart. Coupons are quoted separately by [`POST /api/Coupons/preview`](coupons.md) (currently Admin only, see its quirks), shipping is added at checkout.
+- `subtotal = quantity * unitPrice`, `totalAmount = sum(subtotal)`. There is no tax, shipping or discount in the cart. Coupons are quoted separately by [`POST /api/Coupons/preview`](coupons.md#post-apicouponspreview) (User or Admin, rate-limited to 20 per minute per user), shipping is added at checkout.
 - Checkout charges the line's stored `unitPrice`, not the current catalogue price (see [orders.md](orders.md)).
 
 ### Stock and purchasability
@@ -96,7 +96,7 @@ Lists every cart that isn't soft-deleted, with its live lines (each line include
 | `orderBy` | `CartOrderBy` | no | `CreatedAt` | `CreatedAt`/`1`, `UpdatedAt`/`2` |
 | `orderByDirection` | `Asc`\|`Desc` (0\|1) | no | `Desc` | |
 | `page` | number | no | 1 | See [Paging](README.md#paging-sorting-filtering) |
-| `pageSize` | number | no | 10 | No upper limit |
+| `pageSize` | number | no | 10 | Maximum 200; larger values are clamped |
 
 Filters are combined with AND.
 

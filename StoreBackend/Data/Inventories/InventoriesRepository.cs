@@ -30,19 +30,9 @@ public class InventoriesRepository(ApplicationDbContext dbContext) : IInventorie
 
         query = ApplyFilters(query, inventoryFilters);
         query = ApplyOrdering(query, inventoryFilters);
-        query = ApplyPagination(query, inventoryFilters);
+        query = query.Paginate(inventoryFilters);
 
         return await query.ToListAsync();
-    }
-
-    private static IQueryable<Inventory> ApplyPagination(IQueryable<Inventory> query, InventoryFilters inventoryFilters)
-    {
-        var page = inventoryFilters.Page <= 0 ? 1 : inventoryFilters.Page;
-        var pageSize = inventoryFilters.PageSize <= 0 ? 10 : inventoryFilters.PageSize;
-
-        var skip = (page - 1) * pageSize;
-
-        return query.Skip(skip).Take(pageSize);
     }
 
     private static IQueryable<Inventory> ApplyOrdering(IQueryable<Inventory> query, InventoryFilters inventoryFilters)

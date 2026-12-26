@@ -1,17 +1,17 @@
 # P0-06: Let customers register, and bootstrap the first admin
 
-> **Parent:** STORE-P0-006 · **Children:** 5 · **Status:** Awaiting decision · **Launch gate:** Yes
+> **Parent:** STORE-P0-006 · **Children:** 5 · **Status:** BLOCKED · **Launch gate:** Yes
 > Basis: `main` at `91741dc` (= `origin/main`), inspected 2026-12-26. Markers: ✅ Confirmed · 🔶 Assumption · ⚠ Decision · 🔒 Approval (see [README](README.md)).
 
 ## Child tasks at a glance
 
 | ID | Title | Type | Status | Hard dependencies | Gate | Approval |
 |---|---|---|---|---|---|---|
-| STORE-P0-006-01 | Decide the customer identity model | Documentation | Awaiting decision | — | Yes | ⚠ D3, D4 |
-| STORE-P0-006-02 | Extend the user model for customers | Database | Blocked by decision | 006-01 | Yes | 🔒 migration |
-| STORE-P0-006-03 | Add a public registration endpoint | Backend | Blocked by decision | 006-02, 007-05, 007-07 | Yes | — |
-| STORE-P0-006-04 | Add the registration page | Frontend | Blocked by decision | 006-03 | Yes | — |
-| STORE-P0-006-05 | Bootstrap the first administrator safely | Security | Awaiting decision | ⚠ D12 (soft: 007-06) | Yes | ⚠ D12 |
+| STORE-P0-006-01 | Decide the customer identity model | Documentation | BLOCKED: D3 verification, Q3, Q4 | — | Yes | ⚠ D3, D4 |
+| STORE-P0-006-02 | Extend the user model for customers | Database | BLOCKED: after 006-01; Q2 migration | 006-01 | Yes | 🔒 migration |
+| STORE-P0-006-03 | Add a public registration endpoint | Backend | BLOCKED: after 006-02, 007-05, 007-07 | 006-02, 007-05, 007-07 | Yes | — |
+| STORE-P0-006-04 | Add the registration page | Frontend | BLOCKED: after 006-03 | 006-03 | Yes | — |
+| STORE-P0-006-05 | Bootstrap the first administrator safely | Security | BLOCKED: D12 mechanism | ⚠ D12 (soft: 007-06) | Yes | ⚠ D12 |
 
 ---
 
@@ -23,7 +23,7 @@
 | Title | Let customers register, and bootstrap the first admin |
 | Priority | P0 · launch gate |
 | Type | Backend, Frontend |
-| Status | Awaiting decision |
+| Status | BLOCKED |
 | Approval | ⚠ D3 identity model, ⚠ D4 guest checkout, ⚠ D12 first-admin method; 🔒 the 006-02 migration |
 
 ### Problem description
@@ -137,7 +137,7 @@ New nullable profile columns on `Users`, with unique indexes. The exact columns 
 | Title | Decide the customer identity model |
 | Priority | P0 · launch gate |
 | Type | Documentation |
-| Status | Awaiting decision |
+| Status | BLOCKED: D3 verification, Q3, Q4 |
 | Gate | Yes |
 | Approval | ⚠ D3 (identifier, verification, required fields) and ⚠ D4 (guest checkout) |
 
@@ -147,7 +147,7 @@ The registration form, the database fields, the uniqueness rules, password recov
 
 ### Current implementation
 
-- ✅ **Sign-in key.** Accounts sign in with `Username` ([LoginRequest.cs](../../../StoreBackend/RestApi/Auth/DTOs/Requests/LoginRequest.cs); [AuthService.cs:16](../../../StoreBackend/Domain/Auth/AuthService.cs#L16)).
+- ✅ **Sign-in key.** Accounts sign in with `Username` ([LoginRequest.cs](../../../StoreBackend/RestApi/Auth/DTOs/Requests/LoginRequest.cs); [AuthService.cs:33](../../../StoreBackend/Domain/Auth/AuthService.cs#L33)).
 - ✅ **Phone at checkout.**
   - The checkout address already requires a phone number of 7–20 characters, with no format check ([docs/api/orders.md:255](../../../docs/api/orders.md)).
   - The address form defaults the country to Iraq ([address-form.ts:19](../../../Store-frontend/src/app/modules/checkout/components/address-form/address-form.ts#L19)).
@@ -232,7 +232,7 @@ None by itself. It determines the 006-02 schema.
 | Title | Extend the user model for customers |
 | Priority | P0 · launch gate |
 | Type | Database |
-| Status | Blocked by decision |
+| Status | BLOCKED: after 006-01; Q2 migration |
 | Gate | Yes |
 | Approval | 🔒 migration on shared data |
 
@@ -328,7 +328,7 @@ Additive only: user responses gain `fullName`, `phoneNumber`, `email` and `phone
 | Title | Add a public registration endpoint |
 | Priority | P0 · launch gate |
 | Type | Backend |
-| Status | Blocked by decision |
+| Status | BLOCKED: after 006-02, 007-05, 007-07 |
 | Gate | Yes |
 | Approval | — |
 
@@ -341,7 +341,7 @@ Customers need an anonymous way to create an account that can never produce an a
 - ✅ **Nothing to reuse safely.** No anonymous endpoint creates a user. `UserService.Create` takes the role from its caller ([UserService.cs:22](../../../StoreBackend/Domain/Users/Services/UserService.cs#L22)) and falls back to `CreatedById = "1"` ([UserService.cs:30](../../../StoreBackend/Domain/Users/Services/UserService.cs#L30)).
 - ✅ **Error mapping.** `ResourceAlreadyExistsException` maps to 409 ([DomainExceptionStatusMap.cs:24](../../../StoreBackend/RestApi/ErrorHandling/DomainExceptionStatusMap.cs#L24)).
 - ✅ **Validation pattern.** Validators plug in through `[UseBodyValidator]` (see [AuthController.cs:20](../../../StoreBackend/RestApi/Auth/Controllers/AuthController.cs#L20)).
-- ✅ **Limiter.** The only rate-limit policy is `AuthLimiter` ([Program.cs:37-49](../../../StoreBackend/RestApi/Program.cs#L37-L49)). It is broken behind nginx until 007-05.
+- ✅ **Limiter.** The rate-limit policies are `AuthLimiter`, `RefreshLimiter` and `LogoutLimiter` ([RateLimitingSetup.cs:63-67](../../../StoreBackend/RestApi/Setup/RateLimitingSetup.cs#L63-L67)). Registration needs its own policy. Behind nginx they key on the client only once the deployment names the trusted proxy (007-05).
 
 ### Required changes
 
@@ -455,7 +455,7 @@ None beyond 006-02 and 007-07.
 | Title | Add the registration page |
 | Priority | P0 · launch gate |
 | Type | Frontend |
-| Status | Blocked by decision |
+| Status | BLOCKED: after 006-03 |
 | Gate | Yes |
 | Approval | — |
 
@@ -466,7 +466,7 @@ Customers need a page to create an account, reachable from the sign-in page and 
 ### Current implementation
 
 - ✅ **Sign-in page.** `Login` is lazy-loaded at `login` ([app.routes.ts:12-16](../../../Store-frontend/src/app/app.routes.ts#L12-L16)). It uses `NonNullableFormBuilder` and `ReactiveFormsModule` with the `BusyButton` directive, and returns to `returnUrl` after sign-in ([login.ts:2-44](../../../Store-frontend/src/app/modules/auth/pages/login/login.ts)).
-- ✅ **Session store.** `SessionService.signIn` stores the session and shows a toast ([session.ts:18-27](../../../Store-frontend/src/app/core/services/common/session.ts#L18-L27)).
+- ✅ **Session store.** `SessionService.signIn` stores the session and shows a toast ([session.ts:51-60](../../../Store-frontend/src/app/core/services/common/session.ts#L51-L60)).
 - ✅ **Field errors.** API validation errors can be mapped to fields: the checkout page shows "PhoneNumber is not a real number." beside the field ([checkout.spec.ts:201-219](../../../Store-frontend/src/app/modules/checkout/pages/checkout/checkout.spec.ts#L201-L219)). The helper is [core/utils/api-error.ts](../../../Store-frontend/src/app/core/utils/api-error.ts).
 - ✅ **Conventions.** Frontend rules: standalone, signals, OnPush, reactive forms, `inject()`, lazy routes, AXE and WCAG AA ([Store-frontend/.claude/CLAUDE.md](../../../Store-frontend/.claude/CLAUDE.md)).
 
@@ -545,7 +545,7 @@ None.
 | Title | Bootstrap the first administrator safely |
 | Priority | P0 · launch gate |
 | Type | Security |
-| Status | Awaiting decision |
+| Status | BLOCKED: D12 mechanism |
 | Gate | Yes |
 | Approval | ⚠ D12: which bootstrap method |
 
@@ -556,7 +556,7 @@ On a new database there is no user at all. Every admin screen and `POST /api/use
 ### Current implementation
 
 - ✅ **No user seed.** No seed, migration or `HasData` creates a user. A search for `"Admin"` and `HasData(` in `StoreBackend/Data` finds nothing; `CatalogSeeder` seeds catalogue data only.
-- ✅ **Start-up hooks.** Start-up runs `EnableAutoMigration()` and `SeedCatalog()` unconditionally ([Program.cs:104-105](../../../StoreBackend/RestApi/Program.cs#L104-L105)). 010-02 changes that.
+- ✅ **Start-up hooks.** Start-up runs `EnableAutoMigration()` and `SeedCatalog()` unconditionally ([Program.cs:44-45](../../../StoreBackend/RestApi/Program.cs#L44-L45)). 010-02 changes that.
 - ✅ **Admin-only creation.** `POST /api/users` is Admin-only ([UsersController.cs:32-37](../../../StoreBackend/RestApi/Users/Controllers/UsersController.cs#L32-L37)).
 - 🔶 **How existing environments got their admin is unknown.** Probably a manual insert. There was no database access to check.
 

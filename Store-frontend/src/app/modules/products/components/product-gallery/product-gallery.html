@@ -1,4 +1,5 @@
 <!-- Arrow keys walk the rail whenever focus is anywhere in the gallery. -->
+<!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus -- the arrow keys bubble up from the focusable buttons inside; the wrapper itself is not a control. -->
 <div
   class="gallery"
   [class.gallery--single]="!hasMany()"

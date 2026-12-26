@@ -21,19 +21,9 @@ public class CategoriesRepository(ApplicationDbContext dbContext) : ICategoriesR
 
         query = ApplyFilters(query, categoryFilters);
         query = ApplyOrdering(query, categoryFilters);
-        query = ApplyPagination(query, categoryFilters);
+        query = query.Paginate(categoryFilters);
 
         return await query.ToListAsync();
-    }
-
-    private static IQueryable<Category> ApplyPagination(IQueryable<Category> query, CategoryFilters categoryFilters)
-    {
-        var page = categoryFilters.Page <= 0 ? 1 : categoryFilters.Page;
-        var pageSize = categoryFilters.PageSize <= 0 ? 10 : categoryFilters.PageSize;
-
-        var skip = (page - 1) * pageSize;
-
-        return query.Skip(skip).Take(pageSize);
     }
 
     private static IQueryable<Category> ApplyOrdering(IQueryable<Category> query, CategoryFilters categoryFilters)

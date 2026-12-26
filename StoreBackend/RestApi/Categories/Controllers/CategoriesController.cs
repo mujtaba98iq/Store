@@ -1,3 +1,4 @@
+using Domain.Users;
 using Domain.Categories;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -6,7 +7,7 @@ using UseValidator;
 
 namespace RestApi.Categories.Controllers
 {
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = Roles.Admin)]
     [Route("api/[controller]")]
     [ApiController]
     public class CategoriesController(ICategoryService categoryService, ICategoryResponseFormatter responseFormatter) : ControllerBase

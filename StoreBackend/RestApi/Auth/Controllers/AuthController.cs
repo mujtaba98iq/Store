@@ -19,6 +19,8 @@ public class AuthController(IAuthService authService) : ControllerBase
     [ProducesResponseType(typeof(object), 404)]
     [UseBodyValidator(Validator = typeof(LoginRequestValidator))]
     [EnableRateLimiting("AuthLimiter")]
+    // After the validator (order 0), so a request it turns down costs the name nothing.
+    [ServiceFilter(typeof(LimitLoginPerUsernameFilter), Order = 1)]
     public async Task<IActionResult> Login([FromBody] LoginRequest request)
     {
         // Bad credentials leave here as UnauthorizedAccessException and are answered as
@@ -46,7 +48,7 @@ public class AuthController(IAuthService authService) : ControllerBase
     [ProducesResponseType(typeof(object), 401)]
     [ProducesResponseType(typeof(object), 404)]
     [UseBodyValidator(Validator = typeof(RefreshRequestValidator))]
-    [EnableRateLimiting("AuthLimiter")]
+    [EnableRateLimiting("RefreshLimiter")]
     public async Task<IActionResult> Refresh([FromBody] RefreshRequest request)
     {
         var result = await authService.GetRefreshTokken(new RefreshTokkenParams
@@ -62,7 +64,19 @@ public class AuthController(IAuthService authService) : ControllerBase
         });
     }
 
+    /// <summary>
+    /// Ends the session the refresh token belongs to.
+    /// </summary>
+    /// <remarks>
+    /// Anonymous on purpose: the access token has often expired by sign-out time, and
+    /// holding the refresh token is the proof of the session. The answer is the same
+    /// whether or not there was anything to end.
+    /// </remarks>
     [HttpPost("logout")]
+    [ProducesResponseType(204)]
+    [ProducesResponseType(typeof(object), 400)]
+    [UseBodyValidator(Validator = typeof(LogoutRequestValidator))]
+    [EnableRateLimiting("LogoutLimiter")]
     public async Task<IActionResult> Logout([FromBody] LogoutRequest request)
     {
         await authService.Logout(new LogoutParams
@@ -70,6 +84,6 @@ public class AuthController(IAuthService authService) : ControllerBase
             Email = request.Email,
             RefreshToken = request.RefreshToken
         });
-        return Ok(new { message = "Logged out successfully." });
+        return NoContent();
     }
 }

@@ -177,7 +177,7 @@ describe('Categories', () => {
     expect(rowNames()).toContain('Cleansers');
   });
 
-  it('patches only what the edit form changed', async () => {
+  it('patches the category with what the edit form holds', async () => {
     await flushList(page([category()]));
 
     buttonLabelled('Edit')!.click();
@@ -274,5 +274,11 @@ describe('Categories', () => {
 
     expect(element.querySelector('.notice')).not.toBeNull();
     expect(element.querySelector('.table')).toBeNull();
+
+    buttonLabelled('Try again')!.click();
+    await flushList(page([category()]));
+
+    expect(element.querySelector('.notice')).toBeNull();
+    expect(rowNames()).toEqual(['Moisturisers']);
   });
 });

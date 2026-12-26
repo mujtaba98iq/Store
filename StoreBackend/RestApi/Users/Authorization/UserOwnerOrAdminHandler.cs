@@ -1,4 +1,5 @@
 ﻿
+using Domain.Users;
 using Microsoft.AspNetCore.Authorization;
 using System.Security.Claims;
 
@@ -8,7 +9,7 @@ public class UserOwnerOrAdminHandler : AuthorizationHandler<UserOwnerOrAdminRequ
 {
     protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, UserOwnerOrAdminRequirement requirement, Guid userId)
     {
-       if (context.User.IsInRole("Admin"))
+       if (context.User.IsInRole(Roles.Admin))
        {
            context.Succeed(requirement);
             return Task.CompletedTask;

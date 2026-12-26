@@ -52,13 +52,30 @@ public static class OpenApiSetup
         return builder;
     }
 
-    public static WebApplication MapApiReference(this WebApplication app)
+    /// <summary>
+    /// The OpenAPI document and the Scalar UI, in Development and Staging only. They
+    /// lay out the whole API, admin routes included. Everywhere else neither route
+    /// exists; docs/api is the reference there. Only in Development does the UI keep
+    /// the bearer token in the browser between visits.
+    /// </summary>
+    public static WebApplication MapApiDocs(this WebApplication app)
     {
+        // Named one by one: an environment nobody thought of gets no docs.
+        if (!(app.Environment.IsDevelopment() || app.Environment.IsStaging()))
+        {
+            return app;
+        }
+
+        app.MapOpenApi();
+
         app.MapScalarApiReference(options =>
         {
-            options
-                .AddPreferredSecuritySchemes(BearerSchemeName)
-                .EnablePersistentAuthentication();
+            options.AddPreferredSecuritySchemes(BearerSchemeName);
+
+            if (app.Environment.IsDevelopment())
+            {
+                options.EnablePersistentAuthentication();
+            }
         });
 
         return app;

@@ -156,12 +156,18 @@ describe('Cart', () => {
   });
 
   it('counts units rather than lines, and shows the total the API worked out', async () => {
-    await flushCart(cart([item({ quantity: 2 }), item({ id: 'ci2', quantity: 3, unitPrice: 10 })]));
+    // The lines add up to 126; the API's total is what has to be shown.
+    await flushCart({
+      ...cart([item({ quantity: 2 }), item({ id: 'ci2', quantity: 3, unitPrice: 10 })]),
+      totalAmount: 120,
+    });
 
     const lede = element.querySelector('.cart__lede')?.textContent;
     expect(lede).toContain('5 items');
     expect(lede).toContain('2 lines');
-    expect(element.querySelector('.summary__row--total')?.textContent).toContain('126');
+    // Read as a number, so this does not depend on how the currency is written.
+    const total = element.querySelector('.summary__row--total dd')?.textContent ?? '';
+    expect(Number(total.match(/\d[\d,.]*/)?.[0].replace(/,/g, ''))).toBe(120);
   });
 
   it('sends the new quantity outright rather than a delta', async () => {

@@ -51,7 +51,7 @@ public class ExceptionHandlingPipelineTests : IAsyncLifetime
         app.MapGet("/unauthorized", void () =>
             throw new UnauthorizedAccessException("Invalid username or password."));
         app.MapGet("/boom", void () =>
-            throw new InvalidOperationException("Npgsql connection to store-dev failed: Password=admin"));
+            throw new InvalidOperationException("Npgsql connection to store-dev failed: Password=not-a-real-password"));
 
         await app.StartAsync();
         client = app.GetTestClient();
@@ -102,7 +102,7 @@ public class ExceptionHandlingPipelineTests : IAsyncLifetime
         // The developer exception page would have carried every one of these.
         Assert.DoesNotContain("InvalidOperationException", body);
         Assert.DoesNotContain("Npgsql", body);
-        Assert.DoesNotContain("Password=admin", body);
+        Assert.DoesNotContain("Password=not-a-real-password", body);
         Assert.DoesNotContain("store-dev", body);
         Assert.DoesNotContain(".cs:line", body);
         Assert.DoesNotContain("at RestApi", body);

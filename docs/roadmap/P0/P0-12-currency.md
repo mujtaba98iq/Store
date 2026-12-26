@@ -1,6 +1,6 @@
 # P0-12: Settle the store currency
 
-> **Parent:** STORE-P0-012 · **Children:** 4 · **Status:** Awaiting decision · **Launch gate:** Yes
+> **Parent:** STORE-P0-012 · **Children:** 4 · **Status:** BLOCKED · **Launch gate:** Yes
 > Basis: `main` at `91741dc` (= `origin/main`, the owner's commit of the formerly staged changes; line numbers are unchanged), inspected 2026-12-26. Markers: ✅ Confirmed · 🔶 Assumption · ⚠ Decision · 🔒 Approval (see [README](README.md)).
 
 > ⚠ **The currency must be confirmed before any implementation.** The store looks aimed at Iraq: the address form defaults to Iraq, payment methods include ZainCash and FastPay, and cash on delivery is the only live method. That makes the Iraqi dinar (IQD) likely, but it is not decided. The UI shows US dollars today. Nothing in 012-02 to 012-04 may start until the owner confirms the currency and the rounding rule in 012-01 (D1).
@@ -9,10 +9,10 @@
 
 | ID | Title | Type | Status | Hard dependencies | Gate | Approval |
 |---|---|---|---|---|---|---|
-| STORE-P0-012-01 | Confirm the store currency and rounding | Documentation | Awaiting decision | — | Yes | ⚠ D1 |
-| STORE-P0-012-02 | Centralize the currency display in the frontend | Frontend | Blocked by decision | 012-01 | Yes | — |
-| STORE-P0-012-03 | Apply currency precision and rounding in the backend | Backend, Database | Blocked by decision | 012-01 | Yes | 🔒 migration |
-| STORE-P0-012-04 | Convert existing prices and seed data | Database | Blocked by decision | 012-01, 012-03 | Yes | 🔒 data change |
+| STORE-P0-012-01 | Confirm the store currency and rounding | Documentation | BLOCKED: D1 rounding, Q9, Q10 | — | Yes | ⚠ D1 |
+| STORE-P0-012-02 | Centralize the currency display in the frontend | Frontend | BLOCKED: after 012-01 | 012-01 | Yes | — |
+| STORE-P0-012-03 | Apply currency precision and rounding in the backend | Backend, Database | BLOCKED: after 012-01; Q2 migration | 012-01 | Yes | 🔒 migration |
+| STORE-P0-012-04 | Convert existing prices and seed data | Database | BLOCKED: after 012-01, 012-03 | 012-01, 012-03 | Yes | 🔒 data change |
 
 ## STORE-P0-012: Settle the store currency
 
@@ -22,7 +22,7 @@
 | Title | Settle the store currency |
 | Priority | P0 · launch gate |
 | Type | Frontend, Backend |
-| Status | Awaiting decision |
+| Status | BLOCKED |
 | Approval | ⚠ D1 (currency and rounding; IQD must be confirmed) · 🔒 012-03 migration · 🔒 012-04 data change |
 
 ### Problem description
@@ -128,7 +128,7 @@ Money rules also need a decision on rounding. Percentage coupons already produce
 | Title | Confirm the store currency and rounding |
 | Priority | P0 · launch gate |
 | Type | Documentation |
-| Status | Awaiting decision |
+| Status | BLOCKED: D1 rounding, Q9, Q10 |
 | Gate | Yes |
 | Approval | ⚠ D1 |
 
@@ -230,7 +230,7 @@ This task has no code. Its examples become tests:
 | Title | Centralize the currency display in the frontend |
 | Priority | P0 · launch gate |
 | Type | Frontend |
-| Status | Blocked by decision |
+| Status | BLOCKED: after 012-01 |
 | Gate | Yes |
 | Approval | — |
 
@@ -335,6 +335,7 @@ None.
 ### Risks and notes
 
 - If the currency becomes IQD and 012-04 has not run, the UI will show dollar-scale numbers (for example "IQD 67") as dinars. Release 012-02 together with 012-04.
+- **From the 011-01 test audit (2026-12-26, [test-audit.md](../../testing/test-audit.md)):** specs assert hard-coded `$` strings (for example `checkout.spec.ts` and `my-orders.spec.ts`). Update them when the display changes to IQD.
 
 ---
 
@@ -346,7 +347,7 @@ None.
 | Title | Apply currency precision and rounding in the backend |
 | Priority | P0 · launch gate |
 | Type | Backend, Database |
-| Status | Blocked by decision |
+| Status | BLOCKED: after 012-01; Q2 migration |
 | Gate | Yes |
 | Approval | 🔒 migration on shared data |
 
@@ -465,7 +466,7 @@ With A, the domain policy (not the column) enforces whole dinars when D1 says so
 | Title | Convert existing prices and seed data |
 | Priority | P0 · launch gate |
 | Type | Database |
-| Status | Blocked by decision |
+| Status | BLOCKED: after 012-01, 012-03 |
 | Gate | Yes |
 | Approval | 🔒 data change |
 
@@ -475,7 +476,7 @@ Existing data was entered with no currency in mind. The seed catalogue is on a d
 
 ### Current implementation
 
-- ✅ Seed products are priced 24m–84m ([CatalogSeeder.cs:28-56](../../../StoreBackend/Data/Seeding/CatalogSeeder.cs#L28-L56)). The seeder inserts only products whose `Id` is missing, so it does not overwrite converted rows ([CatalogSeeder.cs:85-93](../../../StoreBackend/Data/Seeding/CatalogSeeder.cs#L85-L93)). A fresh database still gets the old values. It runs on every start ([Program.cs:104-105](../../../StoreBackend/RestApi/Program.cs#L104-L105); see 010-02).
+- ✅ Seed products are priced 24m–84m ([CatalogSeeder.cs:28-56](../../../StoreBackend/Data/Seeding/CatalogSeeder.cs#L28-L56)). The seeder inserts only products whose `Id` is missing, so it does not overwrite converted rows ([CatalogSeeder.cs:85-93](../../../StoreBackend/Data/Seeding/CatalogSeeder.cs#L85-L93)). A fresh database still gets the old values. It runs on every start ([Program.cs:44-45](../../../StoreBackend/RestApi/Program.cs#L44-L45); see 010-02).
 - ✅ Cart lines store their own `UnitPrice`, refreshed only when the line is added or changed ([CartService.cs:68-89](../../../StoreBackend/Domain/Carts/Services/CartService.cs#L68-L89), [CartService.cs:109](../../../StoreBackend/Domain/Carts/Services/CartService.cs#L109)). Checkout charges the cart line's price, not the catalogue's ([OrderService.cs:131-142](../../../StoreBackend/Domain/Orders/Services/OrderService.cs#L131-L142)).
 - ✅ Coupons hold money in `DiscountValue` (fixed-amount type), `MaximumDiscountAmount` and `MinimumOrderAmount` (model snapshot lines 189–201).
 - ✅ Orders, order items and payments store what was billed. They are history, not prices.

@@ -146,13 +146,13 @@ public class GlobalExceptionHandlerTests
     public async Task Never_names_the_image_store_or_repeats_what_it_said()
     {
         var exception = new ImageStorageException(
-            "Failed to upload the image to Cloudinary: Invalid API key 176992785384359");
+            "Failed to upload the image to Cloudinary: Invalid API key test-cloudinary-api-key");
 
         var (status, json) = await HandleJson(exception);
 
         Assert.Equal(StatusCodes.Status502BadGateway, status);
         Assert.DoesNotContain("Cloudinary", Message(json));
-        Assert.DoesNotContain("176992785384359", Message(json));
+        Assert.DoesNotContain("test-cloudinary-api-key", Message(json));
     }
 
     [Fact]
@@ -202,11 +202,11 @@ public class GlobalExceptionHandlerTests
     public async Task Never_returns_a_database_detail_or_a_connection_string()
     {
         var exception = new InvalidOperationException(
-            "Npgsql failure for Host=localhost;Port=32300;Database=store-dev;Username=postgres;Password=admin");
+            "Npgsql failure for Host=localhost;Port=32300;Database=store-dev;Username=postgres;Password=not-a-real-password");
 
         var (_, body) = await Handle(exception);
 
-        Assert.DoesNotContain("Password=admin", body);
+        Assert.DoesNotContain("Password=not-a-real-password", body);
         Assert.DoesNotContain("Npgsql", body);
         Assert.DoesNotContain("store-dev", body);
     }

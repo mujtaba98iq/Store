@@ -1,3 +1,4 @@
+using Domain.Users;
 using Domain.ProductVariants;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -6,12 +7,12 @@ using UseValidator;
 
 namespace RestApi.ProductVariants.Controllers
 {
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = Roles.Admin)]
     [Route("api/[controller]")]
     [ApiController]
     public class ProductVariantsController(IProductVariantService productVariantService, IProductVariantResponseFormatter responseFormatter) : ControllerBase
     {
-        [Authorize(Roles = "User,Admin")]
+        [Authorize(Roles = Roles.UserOrAdmin)]
         [HttpGet]
         public async Task<IActionResult> GetAll([FromQuery] ProductVariantFilters productVariantFilters)
         {
@@ -40,7 +41,7 @@ namespace RestApi.ProductVariants.Controllers
             return CreatedAtAction(nameof(GetById), new { id = productVariant.Id }, result);
         }
 
-        [Authorize(Roles = "User,Admin")]
+        [Authorize(Roles = Roles.UserOrAdmin)]
         [HttpGet("{id}")]
         [ProducesResponseType(typeof(ProductVariantResponse), 200)]
         public async Task<IActionResult> GetById(Guid id)

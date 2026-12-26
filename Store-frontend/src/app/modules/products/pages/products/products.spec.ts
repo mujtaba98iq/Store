@@ -2,6 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
+import { AuthStore } from '@app/core/services/common/auth-store';
+import { accessToken } from '@app/core/testing/access-token';
 import { PaginatedResult } from '@app/core/models/interfaces/api-response';
 import { Category } from '@app/core/models/interfaces/category';
 import { Product } from '../../models/product.model';
@@ -70,6 +72,7 @@ describe('Products', () => {
       providers: [provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
 
+    localStorage.clear();
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(Products);
     element = fixture.nativeElement as HTMLElement;
@@ -78,6 +81,7 @@ describe('Products', () => {
 
   afterEach(() => {
     http.verify({ ignoreCancelled: true });
+    localStorage.clear();
   });
 
   it('renders the page the API returns', async () => {
@@ -149,6 +153,12 @@ describe('Products', () => {
 
     expect(element.querySelector('.notice')).not.toBeNull();
     expect(element.querySelector('.grid')).toBeNull();
+
+    element.querySelector<HTMLButtonElement>('.notice button')!.click();
+    await flushProducts(page([product()]));
+
+    expect(element.querySelector('.notice')).toBeNull();
+    expect(cardNames()).toEqual(['Moisture Repair Cream']);
   });
 
   it('opens a product rather than carting it, which needs a variant first', async () => {
@@ -168,5 +178,16 @@ describe('Products', () => {
 
     expect(element.querySelector('.catalog__new')).toBeNull();
     expect(element.querySelector('.card__edit')).toBeNull();
+  });
+
+  it('offers the admin controls to an admin', async () => {
+    TestBed.inject(AuthStore).set({
+      accessToken: accessToken({ role: 'Admin' }),
+      refreshToken: 'r1',
+    });
+    await flushProducts(page([product()]));
+
+    expect(element.querySelector('.catalog__new')).not.toBeNull();
+    expect(element.querySelector('.card__edit')).not.toBeNull();
   });
 });

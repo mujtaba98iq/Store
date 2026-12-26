@@ -215,7 +215,16 @@ describe('Checkout', () => {
     );
     await render();
 
-    expect(element.textContent).toContain('PhoneNumber is not a real number.');
+    const errorsIn = (field: string) =>
+      Array.from(
+        element
+          .querySelector(`#address-${field}`)!
+          .closest('.form__row')!
+          .querySelectorAll('.form__hint--error'),
+      ).map((node) => node.textContent?.trim());
+
+    expect(errorsIn('phoneNumber')).toEqual(['PhoneNumber is not a real number.']);
+    expect(errorsIn('fullName')).toEqual([]);
     expect(navigate).not.toHaveBeenCalled();
   });
 

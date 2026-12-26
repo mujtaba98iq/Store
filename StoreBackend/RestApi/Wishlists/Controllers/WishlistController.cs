@@ -1,3 +1,4 @@
+using Domain.Users;
 using Domain.Wishlists;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -6,7 +7,7 @@ using UseValidator;
 
 namespace RestApi.Wishlists.Controllers
 {
-    [Authorize(Roles = "User,Admin")]
+    [Authorize(Roles = Roles.UserOrAdmin)]
     [Route("api/[controller]")]
     [ApiController]
     public class WishlistController(
@@ -19,7 +20,7 @@ namespace RestApi.Wishlists.Controllers
         /// owner's. Filtered by product it answers how many people are waiting on something,
         /// which is what makes a restock worth ordering.
         /// </summary>
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = Roles.Admin)]
         [HttpGet]
         [ProducesResponseType(typeof(WishlistItemListResponse), 200)]
         public async Task<IActionResult> GetAll([FromQuery] WishlistItemFilters wishlistItemFilters)

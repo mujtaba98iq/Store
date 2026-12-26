@@ -4,7 +4,7 @@ This folder is the contract between `StoreBackend/` and `Store-frontend/`. The f
 
 Everything here was traced from the code: controller → request DTO → validator → domain service → repository → response formatter. When the code and this folder disagree, one of them has a bug. **Change the backend and its page here in the same PR.**
 
-- Interactive reference (generated, always current, but without business rules or error semantics): `GET /scalar`. The raw OpenAPI document is at `GET /openapi/v1.json`.
+- Interactive reference (generated, always current, but without business rules or error semantics): `GET /scalar`. The raw OpenAPI document is at `GET /openapi/v1.json`. **Both exist only when the API runs in Development or Staging**; in Production, and under any other environment name, they are 404, and the `docs/api/*.md` pages are the public reference. The UI keeps the bearer token between visits only in Development. A staging deployment must set `ASPNETCORE_ENVIRONMENT=Staging`, which also gives it the HTTPS redirect and keeps sensitive-data logging off.
 - Each module's quirks are listed under **Known quirks** at the end of its page. Those are the places where the backend does something surprising, or something that looks unintended. The frontend should code against the behaviour written there until the backend changes.
 
 ## Modules
@@ -36,7 +36,7 @@ Access labels are defined under [Authentication](#authentication).
 | **Auth** | | | [auth.md](auth.md) |
 | POST | `/api/Auth/login` | Public (rate-limited) | Username + password → access and refresh tokens |
 | POST | `/api/Auth/refresh` | Public (rate-limited) | Refresh token → new token pair |
-| POST | `/api/Auth/logout` | Public | Meant to revoke the refresh token; see [auth.md#known-quirks](auth.md#known-quirks) |
+| POST | `/api/Auth/logout` | Public (rate-limited) | Revoke the refresh token; always 204 |
 | **Users** | | | [users.md](users.md) |
 | GET | `/api/Users` | Admin only | List users |
 | POST | `/api/Users` | Admin only | Create a user |
@@ -89,7 +89,7 @@ Access labels are defined under [Authentication](#authentication).
 | GET | `/api/Coupons/{id}` | Admin only | One coupon |
 | GET | `/api/Coupons/code/{code}` | Admin only | One coupon by code |
 | PATCH | `/api/Coupons/{id}` | Admin only | Change terms / activate |
-| POST | `/api/Coupons/preview` | **Admin only** (see quirk) | Quote a code against the caller's cart |
+| POST | `/api/Coupons/preview` | User or Admin (rate-limited) | Quote a code against the caller's cart |
 | **Wishlist** | | | [wishlist.md](wishlist.md) |
 | GET | `/api/Wishlist` | Admin only | Every entry, all users |
 | GET | `/api/Wishlist/me` | User or Admin | Caller's entries |
@@ -134,11 +134,10 @@ Access labels are defined under [Authentication](#authentication).
 
 These come from the **Known quirks** sections and change what a screen can do today:
 
-- **Shoppers can't preview a coupon.** `POST /api/Coupons/preview` is Admin only, so a coupon is only checked at checkout.
 - **Shoppers can't see stock, or list variants and images directly.** Those GET endpoints are Admin only. The storefront only sees the variants and images embedded in product responses.
 - **Anonymous visitors can't read reviews.** `GET /api/Reviews/product/{productId}` needs a token, and there is no average-rating endpoint.
 - **There is no online payment flow on `main`.** `POST /api/Payments` only records a `Pending` attempt: no redirect URL, no callback. An admin settles it by hand. See [payments.md](payments.md).
-- **Logout does not revoke a valid refresh token**, and refresh rejects usernames that aren't emails. See [auth.md#known-quirks](auth.md#known-quirks).
+- **Refresh rejects usernames that aren't emails.** See [auth.md#known-quirks](auth.md#known-quirks).
 
 ---
 
@@ -189,8 +188,10 @@ Every list endpoint takes a filter class that inherits these query parameters:
 | Query param | Type | Default | Notes |
 |---|---|---|---|
 | `page` | number | `1` | **1-based.** `0` or below is treated as `1`. |
-| `pageSize` | number | `10` | `0` or below is treated as `10`. **No upper limit** is enforced. |
+| `pageSize` | number | `10` | `0` or below is treated as `10`. Values from `201` up to `2147483647` are served as `200`, with no error. A value that is not a valid integer (e.g. `abc` or `3000000000`) gets the usual 400 for a malformed query value (shape 2 in [Errors](#errors)). |
 | `orderByDirection` | `Asc` \| `Desc` (or `0` \| `1`) | `Desc` | |
+
+A `page` past the last row, however large the number, returns an empty `data` with the real `totalCount`.
 
 Module-specific filters and sort keys are listed per endpoint. Every list endpoint returns:
 
@@ -198,7 +199,7 @@ Module-specific filters and sort keys are listed per endpoint. Every list endpoi
 { "totalCount": 42, "data": [ /* items for this page */ ] }
 ```
 
-`totalCount` counts every row matching the filters across all pages. Compute the page count as `Math.ceil(totalCount / pageSize)`.
+`totalCount` counts every row matching the filters across all pages. Compute the page count as `Math.ceil(totalCount / Math.min(pageSize, 200))`, dividing by the size actually served (use `10` if you sent `0` or less, or nothing).
 
 ### Authentication
 
@@ -233,7 +234,8 @@ Validation text can come from two places. An empty or whitespace value that pass
 | 3 | Business rules and unexpected failures (`GlobalExceptionHandler`) | 400 / 401 / 404 / 409 / 502 / 500 | `{ "message": "..." }`. It also carries `"errors": { "<Field>": ["..."] }` **only** when a FluentValidation `ValidationException` was thrown from a service |
 | 4 | `return NotFound()` in a controller. `[ApiController]` turns it into ProblemDetails | 404 | `{ "type", "title": "Not Found", "status": 404, "traceId" }` with **no `message`** |
 | 4b | `Forbid()` in a controller; a route whose `:guid` constraint doesn't match; an unknown route or method (405); a 415 on a multipart endpoint | 403 / 404 / 405 / 415 | **Empty body** |
-| 5 | Auth middleware (no/expired/invalid token → 401; wrong role → 403) and the rate limiter (429) | 401 / 403 / 429 | **Empty body** (401 also carries a `WWW-Authenticate: Bearer ...` header) |
+| 5 | Auth middleware (no/expired/invalid token → 401; wrong role → 403) | 401 / 403 | **Empty body** (401 also carries a `WWW-Authenticate: Bearer ...` header) |
+| 6 | Rate limits, see [Rate limiting](#rate-limiting) | 429 | `{ "message": "Too many requests. Please try again later." }` + `Retry-After` header |
 
 How shape 3 picks its status (`RestApi/ErrorHandling/DomainExceptionStatusMap.cs`):
 
@@ -255,7 +257,29 @@ Domain messages are written for end users, so the frontend can show `message` as
 
 ### Rate limiting
 
-`POST /api/Auth/login` and `POST /api/Auth/refresh` share **one budget of 5 requests per minute per IP**, in a fixed window with no queue. Both use the same `AuthLimiter` policy, so three logins and two refreshes use it up. The sixth request gets **429 with an empty body**. `Program.cs` has middleware meant to write "Too many login attempts. Please try again later.", but it is registered after `UseRateLimiter`, and a rejected request never reaches it. The frontend has to supply its own message for a 429.
+Counters are held in the API process, use fixed windows and queue nothing. A restart clears them.
+
+| Limit | Endpoints | Counted by | Allowance |
+|---|---|---|---|
+| `AuthLimiter` | `POST /api/Auth/login` | Client IP | 10 per minute |
+| `RefreshLimiter` | `POST /api/Auth/refresh` | Client IP | 30 per minute |
+| Per username | `POST /api/Auth/login` only | Username, ignoring case and surrounding spaces, whether or not the account exists | 5 per 15 minutes |
+| `LogoutLimiter` | `POST /api/Auth/logout` | Client IP | 5 per minute |
+| `CouponPreviewLimiter` | `POST /api/Coupons/preview` | Signed-in user id | 20 per minute |
+
+A login must pass both of its limits. Every attempt counts, successful or not; a request refused by validation counts against the IP only. An exceeded limit gets **429** with `{ "message": "Too many requests. Please try again later." }` and a `Retry-After` header in seconds. `Retry-After` is the length of the window (60 or 900), so it is the longest the wait can be, not the time remaining.
+
+#### Deployment: naming the reverse proxy
+
+Behind a proxy every request arrives from the proxy's address, so all clients share one per-IP budget until the API is told to trust it:
+
+```
+ForwardedHeaders__KnownProxies__0=<the proxy's IP address>
+```
+
+(`ForwardedHeaders:KnownProxies` in configuration; add `__1`, `__2` for more addresses.) Only from a listed address are `X-Forwarded-For` and `X-Forwarded-Proto` read, and only their last entry, the one that proxy added. With nothing listed both headers are ignored. IPv4 addresses must be written in the usual four-part decimal form. `::ffff:a.b.c.d` means the IPv4 address `a.b.c.d`. An entry that is not such an address (host names, CIDR ranges, and octal, hex or shortened IPv4 included) stops the start-up with an error naming the key.
+
+The proxy needs a fixed address, and clients should not be able to reach the API port except through it. The deployment files do not set either yet, so STORE-P0-007-05 stays an open launch gate until the deployment sets `ForwardedHeaders__KnownProxies__0` and closes port 8080.
 
 ### Keeping this folder true
 

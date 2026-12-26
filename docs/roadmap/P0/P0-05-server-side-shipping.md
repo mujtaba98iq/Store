@@ -1,6 +1,6 @@
 # P0-05: Compute the shipping fee on the server
 
-> **Parent:** STORE-P0-005 · **Children:** 5 · **Status:** Awaiting decision · **Launch gate:** Yes
+> **Parent:** STORE-P0-005 · **Children:** 5 · **Status:** BLOCKED · **Launch gate:** Yes
 > Basis: `main` at `91741dc` (= `origin/main`, the owner's commit of the formerly staged changes; line numbers are unchanged), inspected 2026-12-26. Markers: ✅ Confirmed · 🔶 Assumption · ⚠ Decision · 🔒 Approval (see [README](README.md)).
 
 > ⚠ **The pricing model needs the owner's confirmation before any code is written.** This plan uses "a flat fee per governorate" as the working proposal from the audit. It is not a decided rule. D2 (task 005-01) must confirm or replace it, along with the rates.
@@ -9,11 +9,11 @@
 
 | ID | Title | Type | Status | Hard dependencies | Gate | Approval |
 |---|---|---|---|---|---|---|
-| STORE-P0-005-01 | Confirm the shipping pricing rules | Documentation | Awaiting decision | — | Yes | ⚠ D2 |
-| STORE-P0-005-02 | Add the governorate to the shipping address | Backend, Database | Blocked by decision | 005-01 | Yes | 🔒 migration |
-| STORE-P0-005-03 | Store shipping rates and compute the fee on the server | Backend, Database | Blocked by decision | 005-01 | Yes | 🔒 migration |
-| STORE-P0-005-04 | Charge the server-computed fee at checkout | Backend | Blocked by decision | 005-02, 005-03 (soft: 003-02) | Yes | — |
-| STORE-P0-005-05 | Show the server's shipping quote at checkout | Frontend | Blocked by decision | 005-04 (soft: 012-02) | Yes | — |
+| STORE-P0-005-01 | Confirm the shipping pricing rules | Documentation | BLOCKED: D2 threshold, Q13 | — | Yes | ⚠ D2 |
+| STORE-P0-005-02 | Add the governorate to the shipping address | Backend, Database | BLOCKED: after 005-01; Q2 migration | 005-01 | Yes | 🔒 migration |
+| STORE-P0-005-03 | Store shipping rates and compute the fee on the server | Backend, Database | BLOCKED: after 005-01; Q2 migration | 005-01 | Yes | 🔒 migration |
+| STORE-P0-005-04 | Charge the server-computed fee at checkout | Backend | BLOCKED: after 005-02, 005-03 | 005-02, 005-03 (soft: 003-02) | Yes | — |
+| STORE-P0-005-05 | Show the server's shipping quote at checkout | Frontend | BLOCKED: after 005-04 | 005-04 (soft: 012-02) | Yes | — |
 
 ## STORE-P0-005: Compute the shipping fee on the server
 
@@ -23,7 +23,7 @@
 | Title | Compute the shipping fee on the server |
 | Priority | P0 · launch gate |
 | Type | Backend |
-| Status | Awaiting decision |
+| Status | BLOCKED |
 | Approval | ⚠ D2 shipping pricing (flat fee per governorate is a proposal, not a decision) · 🔒 migrations in 005-02 and 005-03 |
 
 ### Problem description
@@ -152,7 +152,7 @@ Docs: `docs/api/orders.md`, plus a new section for the shipping endpoints.
 | Title | Confirm the shipping pricing rules |
 | Priority | P0 · launch gate |
 | Type | Documentation |
-| Status | Awaiting decision |
+| Status | BLOCKED: D2 threshold, Q13 |
 | Gate | Yes |
 | Approval | ⚠ D2 |
 
@@ -257,7 +257,7 @@ This task has no code. Its worked examples become tests in 005-03 and 005-04:
 | Title | Add the governorate to the shipping address |
 | Priority | P0 · launch gate |
 | Type | Backend, Database |
-| Status | Blocked by decision |
+| Status | BLOCKED: after 005-01; Q2 migration |
 | Gate | Yes |
 | Approval | 🔒 migration on shared data |
 
@@ -369,7 +369,7 @@ A fee per governorate needs to know the governorate, and the address does not ca
 | Title | Store shipping rates and compute the fee on the server |
 | Priority | P0 · launch gate |
 | Type | Backend, Database |
-| Status | Blocked by decision |
+| Status | BLOCKED: after 005-01; Q2 migration |
 | Gate | Yes |
 | Approval | 🔒 migration on shared data |
 
@@ -481,7 +481,7 @@ The server has no rates and no code that prices delivery. The checkout (005-04) 
 | Title | Charge the server-computed fee at checkout |
 | Priority | P0 · launch gate |
 | Type | Backend |
-| Status | Blocked by decision |
+| Status | BLOCKED: after 005-02, 005-03 |
 | Gate | Yes |
 | Approval | — |
 
@@ -578,6 +578,7 @@ None.
 
 - Deploying this before 005-05 breaks checkout (the page sends no governorate). Release them together, or ship 005-05's form field first; the field is accepted from 005-02 onward.
 - If 003-02 has not landed, a quote failure after the coupon is consumed leaves a spent coupon use. That is the existing non-atomic behaviour, not a new one, but it is one more reason to land 003-02 first.
+- **From the 011-01 test audit (2026-12-26, [test-audit.md](../../testing/test-audit.md)):** the checkout spec asserts an exact request body that includes `shippingAmount: 0`. Rewrite that assertion when the client stops sending the fee.
 
 ---
 
@@ -589,7 +590,7 @@ None.
 | Title | Show the server's shipping quote at checkout |
 | Priority | P0 · launch gate |
 | Type | Frontend |
-| Status | Blocked by decision |
+| Status | BLOCKED: after 005-04 |
 | Gate | Yes |
 | Approval | — |
 
@@ -684,3 +685,4 @@ None.
 
 - If the governorate list is copied into the frontend instead of fetched, the dropdown and the server drift apart. Fetch it.
 - 🔶 The checkout page currently has no quote endpoint dependency. A slow quote delays the "Place order" button; show the summary skeleton rather than a stale number.
+- **From the 011-01 test audit (2026-12-26, [test-audit.md](../../testing/test-audit.md)):** the checkout spec's exact body match with `shippingAmount: 0` must change with the server-side fee; see 005-04.

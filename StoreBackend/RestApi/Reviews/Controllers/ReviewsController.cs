@@ -1,3 +1,4 @@
+using Domain.Users;
 using Domain.Reviews;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -6,7 +7,7 @@ using UseValidator;
 
 namespace RestApi.Reviews.Controllers
 {
-    [Authorize(Roles = "User,Admin")]
+    [Authorize(Roles = Roles.UserOrAdmin)]
     [Route("api/[controller]")]
     [ApiController]
     public class ReviewsController(
@@ -18,7 +19,7 @@ namespace RestApi.Reviews.Controllers
         /// Every review, published or not. Staff only, and the moderation queue: what is still
         /// waiting on somebody is everything with isApproved=false.
         /// </summary>
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = Roles.Admin)]
         [HttpGet]
         [ProducesResponseType(typeof(ReviewListResponse), 200)]
         public async Task<IActionResult> GetAll([FromQuery] ReviewFilters reviewFilters)
@@ -113,7 +114,7 @@ namespace RestApi.Reviews.Controllers
         /// Publishes a review or takes it back down. Staff only: what goes on a product page
         /// is not the author's decision.
         /// </summary>
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = Roles.Admin)]
         [HttpPatch("{id:guid}/approval")]
         [ProducesResponseType(typeof(ReviewResponse), 200)]
         [ProducesResponseType(typeof(object), 404)]

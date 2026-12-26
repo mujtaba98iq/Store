@@ -68,7 +68,7 @@ Lists products (every product row with no `DeletedAt`; the API itself never dele
 | `orderBy` | `ProductOrderBy` | no | `CreatedAt` | `CreatedAt`/`1`, `Name`/`2`, `Price`/`3`. Other values → 400 ProblemDetails |
 | `orderByDirection` | `Asc`\|`Desc` (0\|1) | no | `Desc` | |
 | `page` | number | no | 1 | See [Paging](README.md#paging-sorting-filtering) |
-| `pageSize` | number | no | 10 | No upper limit |
+| `pageSize` | number | no | 10 | Maximum 200; larger values are clamped |
 
 Filters are combined with AND. Variant prices and SKUs are not searchable from here (use [`GET /api/ProductVariants`](product-variants.md), admin only).
 

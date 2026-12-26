@@ -1,17 +1,17 @@
 # P0-04: Prevent overselling under concurrent checkouts
 
-> **Parent:** STORE-P0-004 · **Children:** 5 · **Status:** Not started · **Launch gate:** Yes
+> **Parent:** STORE-P0-004 · **Children:** 5 · **Status:** BLOCKED · **Launch gate:** Yes
 > Basis: `main` at `91741dc` (= `origin/main`, the owner's commit of the formerly staged changes; line numbers are unchanged), inspected 2026-12-26. Markers: ✅ Confirmed · 🔶 Assumption · ⚠ Decision · 🔒 Approval (see [README](README.md)).
 
 ## Child tasks at a glance
 
 | ID | Title | Type | Status | Hard dependencies | Gate | Approval |
 |---|---|---|---|---|---|---|
-| STORE-P0-004-01 | Add atomic, conditional stock operations | Backend | Not started | — | Yes | — |
-| STORE-P0-004-02 | Enforce the stock rules with CHECK constraints | Database | Not started | — | Yes | 🔒 migration on shared data |
-| STORE-P0-004-03 | Make admin inventory edits safe against checkouts | Backend, Database, Frontend | Awaiting decision | ⚠ D7 | Yes | ⚠ D7 |
-| STORE-P0-004-04 | Guard inventory deletion and settlement of missing rows | Backend | Not started | 004-01 | Yes | — |
-| STORE-P0-004-05 | Prove it: 20 parallel checkouts against 10 units | Testing | Not started | 004-01, 003-02, 011-02 | Yes | — |
+| STORE-P0-004-01 | Add atomic, conditional stock operations | Backend | BLOCKED: Q1 Docker | — | Yes | — |
+| STORE-P0-004-02 | Enforce the stock rules with CHECK constraints | Database | BLOCKED: Q2 migration | — | Yes | 🔒 migration on shared data |
+| STORE-P0-004-03 | Make admin inventory edits safe against checkouts | Backend, Database, Frontend | BLOCKED: Q1 Docker (D7 answered) | ⚠ D7 | Yes | ⚠ D7 |
+| STORE-P0-004-04 | Guard inventory deletion and settlement of missing rows | Backend | BLOCKED: after 004-01 | 004-01 | Yes | — |
+| STORE-P0-004-05 | Prove it: 20 parallel checkouts against 10 units | Testing | BLOCKED: after 004-01, 003-02, 011-02 | 004-01, 003-02, 011-02 | Yes | — |
 
 ## STORE-P0-004: Prevent overselling under concurrent checkouts
 
@@ -21,7 +21,7 @@
 | Title | Prevent overselling under concurrent checkouts |
 | Priority | P0 · launch gate |
 | Type | Backend, Database |
-| Status | Not started |
+| Status | BLOCKED |
 | Approval | 🔒 004-02 applies a migration to shared data. ⚠ 004-03 waits on D7. |
 
 ### Problem description
@@ -32,8 +32,8 @@ The user's verification rule for this item: **"20 parallel checkout attempts aga
 
 ### Current implementation
 
-- ✅ `ReserveStock` sets `ReservedQuantity = inventory.ReservedQuantity + quantity` ([OrderService.cs:386-396](../../../StoreBackend/Domain/Orders/Services/OrderService.cs#L386-L396)). It goes through `InventoryService.Update` ([InventoryService.cs:55-73](../../../StoreBackend/Domain/Inventories/Services/InventoryService.cs#L55-L73)), which calls `InventoriesRepository.Update` → `dbContext.Inventories.Update(inventory)` + `SaveChangesAsync` ([InventoriesRepository.cs:135-140](../../../StoreBackend/Data/Inventories/InventoriesRepository.cs#L135-L140)). That writes every column, with no concurrency token and no `WHERE` guard.
-- ✅ `FindById` and `FindByProductVariantId` are tracked and include `ProductVariant` ([InventoriesRepository.cs:119-133](../../../StoreBackend/Data/Inventories/InventoriesRepository.cs#L119-L133)).
+- ✅ `ReserveStock` sets `ReservedQuantity = inventory.ReservedQuantity + quantity` ([OrderService.cs:386-396](../../../StoreBackend/Domain/Orders/Services/OrderService.cs#L386-L396)). It goes through `InventoryService.Update` ([InventoryService.cs:55-73](../../../StoreBackend/Domain/Inventories/Services/InventoryService.cs#L55-L73)), which calls `InventoriesRepository.Update` → `dbContext.Inventories.Update(inventory)` + `SaveChangesAsync` ([InventoriesRepository.cs:125-130](../../../StoreBackend/Data/Inventories/InventoriesRepository.cs#L125-L130)). That writes every column, with no concurrency token and no `WHERE` guard.
+- ✅ `FindById` and `FindByProductVariantId` are tracked and include `ProductVariant` ([InventoriesRepository.cs:109-123](../../../StoreBackend/Data/Inventories/InventoriesRepository.cs#L109-L123)).
 - ✅ `Inventory` has `Quantity`, `ReservedQuantity` and a computed `AvailableQuantity = Quantity - ReservedQuantity` ([Inventory.cs:10-12](../../../StoreBackend/Domain/Inventories/Data/Inventory.cs#L10-L12)), ignored as a column ([ApplicationDbContext.cs:76-78](../../../StoreBackend/Data/ApplicationDbContext.cs#L76-L78)).
 - ✅ The table is `"Inventories"` with integer columns `"Quantity"` and `"ReservedQuantity"`, and a unique index on `"ProductVariantId"` filtered by `"DeletedAt" IS NULL` ([ApplicationDbContextModelSnapshot.cs:269](../../../StoreBackend/Data/Migrations/ApplicationDbContextModelSnapshot.cs#L269); [ApplicationDbContext.cs:80-85](../../../StoreBackend/Data/ApplicationDbContext.cs#L80-L85)). There are no CHECK constraints.
 - ✅ The rules `Quantity ≥ 0`, `Reserved ≥ 0` and `Reserved ≤ Quantity` are checked only in C#, on values that may be stale ([InventoryService.cs:107-123](../../../StoreBackend/Domain/Inventories/Services/InventoryService.cs#L107-L123)).
@@ -53,7 +53,7 @@ The user's verification rule for this item: **"20 parallel checkout attempts aga
 ### Detailed implementation steps
 
 1. Start 004-01 and 004-02 on day one, in parallel with 003-01.
-2. Before 004-02 is deployed, run its read-only pre-check query on every environment that has data. 🔒 Deploying the migration applies it, because migrations run at startup ([Program.cs:104](../../../StoreBackend/RestApi/Program.cs#L104)).
+2. Before 004-02 is deployed, run its read-only pre-check query on every environment that has data. 🔒 Deploying the migration applies it, because migrations run at startup ([Program.cs:44](../../../StoreBackend/RestApi/Program.cs#L44)).
 3. Do 004-04 right after 004-01. It edits the same new methods.
 4. Do 004-03 once D7 is answered.
 5. 004-05 closes the item. It needs 003-02 merged and the 011-02 harness.
@@ -137,7 +137,7 @@ Three CHECK constraints on `"Inventories"` (004-02). An optional concurrency tok
 | Title | Add atomic, conditional stock operations |
 | Priority | P0 · launch gate |
 | Type | Backend |
-| Status | Not started |
+| Status | BLOCKED: Q1 Docker |
 | Gate | Yes |
 | Approval | — |
 
@@ -151,7 +151,7 @@ Reserve, release and settle all read the row in C#, compute the new number and w
 - ✅ The entity is tracked. During checkout it is first loaded at :83 and later reused from the change tracker. EF Core's identity resolution returns the tracked instance without refreshing its values, so the "re-check" at :388 sees the value from :83.
 - ✅ Settle: `Quantity = Max(0, Quantity - q)` and `Reserved = Min(quantity, Max(0, Reserved - q))`, clamped "because the counters can be edited by hand" ([OrderService.cs:348-351](../../../StoreBackend/Domain/Orders/Services/OrderService.cs#L348-L351)).
 - ✅ Release: `Reserved = Max(0, Reserved - q)` ([OrderService.cs:377-382](../../../StoreBackend/Domain/Orders/Services/OrderService.cs#L377-L382)).
-- ✅ The repository already uses this pattern elsewhere: `CouponsRepository.TryConsume` is a single guarded `ExecuteUpdateAsync` ([CouponsRepository.cs:181-195](../../../StoreBackend/Data/Coupons/CouponsRepository.cs#L181-L195)), and orders and carts use `ExecuteUpdateAsync` for their updates ([OrdersRepository.cs:125-141](../../../StoreBackend/Data/Orders/OrdersRepository.cs#L125-L141)).
+- ✅ The repository already uses this pattern elsewhere: `CouponsRepository.TryConsume` is a single guarded `ExecuteUpdateAsync` ([CouponsRepository.cs:171-185](../../../StoreBackend/Data/Coupons/CouponsRepository.cs#L171-L185)), and orders and carts use `ExecuteUpdateAsync` for their updates ([OrdersRepository.cs:115-131](../../../StoreBackend/Data/Orders/OrdersRepository.cs#L115-L131)).
 
 ### Required changes
 
@@ -268,9 +268,9 @@ All on PostgreSQL; InMemory does not support `ExecuteUpdateAsync`.
 | Title | Enforce the stock rules with CHECK constraints |
 | Priority | P0 · launch gate |
 | Type | Database |
-| Status | Not started |
+| Status | BLOCKED: Q2 migration |
 | Gate | Yes |
-| Approval | 🔒 Applying the migration to any shared database (staging, production). Migrations run automatically at startup today ([Program.cs:104](../../../StoreBackend/RestApi/Program.cs#L104)), so deploying is applying. |
+| Approval | 🔒 Applying the migration to any shared database (staging, production). Migrations run automatically at startup today ([Program.cs:44](../../../StoreBackend/RestApi/Program.cs#L44)), so deploying is applying. |
 
 ### Problem description
 
@@ -376,7 +376,7 @@ ALTER TABLE "Inventories" ADD CONSTRAINT "CK_Inventories_ReservedQuantity_NotAbo
 | Title | Make admin inventory edits safe against checkouts |
 | Priority | P0 · launch gate |
 | Type | Backend, Database, Frontend (the admin inventory form) |
-| Status | Awaiting decision |
+| Status | BLOCKED: Q1 Docker (D7 answered) |
 | Gate | Yes |
 | Approval | ⚠ D7: may admins still set `ReservedQuantity` by hand? |
 
@@ -394,7 +394,7 @@ The same lost update happens without the form: `InventoryService.Update` writes 
 ### Current implementation
 
 - ✅ The form always sends both counts on edit: `patchFor` returns `{ quantity, reservedQuantity }` ([inventory-form-store.ts:52-58](../../../Store-frontend/src/app/modules/inventories/data-access/inventory-form-store.ts#L52-L58)).
-- ✅ The request accepts both as optional ([UpdateInventoryRequest.cs:5-6](../../../StoreBackend/RestApi/Inventories/DTOs/Requests/UpdateInventoryRequest.cs#L5-L6)). The service merges them and writes the whole row ([InventoryService.cs:55-73](../../../StoreBackend/Domain/Inventories/Services/InventoryService.cs#L55-L73); [InventoriesRepository.cs:135-140](../../../StoreBackend/Data/Inventories/InventoriesRepository.cs#L135-L140)).
+- ✅ The request accepts both as optional ([UpdateInventoryRequest.cs:5-6](../../../StoreBackend/RestApi/Inventories/DTOs/Requests/UpdateInventoryRequest.cs#L5-L6)). The service merges them and writes the whole row ([InventoryService.cs:55-73](../../../StoreBackend/Domain/Inventories/Services/InventoryService.cs#L55-L73); [InventoriesRepository.cs:125-130](../../../StoreBackend/Data/Inventories/InventoriesRepository.cs#L125-L130)).
 - ✅ Create also accepts `ReservedQuantity` ([CreateInventoryRequest.cs:7](../../../StoreBackend/RestApi/Inventories/DTOs/Requests/CreateInventoryRequest.cs#L7); [CreateInventoryParams.cs:7](../../../StoreBackend/Domain/Inventories/DTOs/CreateInventoryParams.cs#L7)).
 - ✅ `OrderService` clamps settle and release "because the counters can be edited by hand" ([OrderService.cs:348-349](../../../StoreBackend/Domain/Orders/Services/OrderService.cs#L348-L349)). Manual reserved edits were anticipated, not ruled out.
 
@@ -508,7 +508,7 @@ For option B (only if D7 says yes):
 | Title | Guard inventory deletion and settlement of missing rows |
 | Priority | P0 · launch gate |
 | Type | Backend |
-| Status | Not started |
+| Status | BLOCKED: after 004-01 |
 | Gate | Yes |
 | Approval | — |
 
@@ -520,7 +520,7 @@ An admin can soft-delete a stock row while open orders hold reservations on it. 
 
 - ✅ `InventoryService.Delete` sets `DeletedAt` with no check on `ReservedQuantity` ([InventoryService.cs:76-92](../../../StoreBackend/Domain/Inventories/Services/InventoryService.cs#L76-L92)).
 - ✅ The filtered unique index allows a new row for the same variant after deletion ([ApplicationDbContext.cs:80-85](../../../StoreBackend/Data/ApplicationDbContext.cs#L80-L85)).
-- ✅ `SettleReservedStock` and `ReleaseReservedStock` `continue` when `FindByProductVariantId` returns null ([OrderService.cs:343-346](../../../StoreBackend/Domain/Orders/Services/OrderService.cs#L343-L346), [:372-375](../../../StoreBackend/Domain/Orders/Services/OrderService.cs#L372-L375)). That lookup ignores soft-deleted rows ([InventoriesRepository.cs:127-133](../../../StoreBackend/Data/Inventories/InventoriesRepository.cs#L127-L133)).
+- ✅ `SettleReservedStock` and `ReleaseReservedStock` `continue` when `FindByProductVariantId` returns null ([OrderService.cs:343-346](../../../StoreBackend/Domain/Orders/Services/OrderService.cs#L343-L346), [:372-375](../../../StoreBackend/Domain/Orders/Services/OrderService.cs#L372-L375)). That lookup ignores soft-deleted rows ([InventoriesRepository.cs:117-123](../../../StoreBackend/Data/Inventories/InventoriesRepository.cs#L117-L123)).
 - ✅ Deleting a *variant* that still has stock is already refused (`ProductVariantStillStockedException`, [ProductVariantService.cs:102](../../../StoreBackend/Domain/ProductVariants/Services/ProductVariantService.cs#L102)). The same idea is missing one level down.
 
 ### Required changes
@@ -599,7 +599,7 @@ None.
 | Title | Prove it: 20 parallel checkouts against 10 units |
 | Priority | P0 · launch gate |
 | Type | Testing |
-| Status | Not started |
+| Status | BLOCKED: after 004-01, 003-02, 011-02 |
 | Gate | Yes |
 | Approval | — |
 

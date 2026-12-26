@@ -1,22 +1,22 @@
 # P0-07: Fix authentication and session security
 
-> **Parent:** STORE-P0-007 · **Children:** 10 · **Status:** Not started · **Launch gate:** Yes
+> **Parent:** STORE-P0-007 · **Children:** 10 · **Status:** IN PROGRESS · **Launch gate:** Yes
 > Basis: `main` at `91741dc` (= `origin/main`), inspected 2026-12-26. Markers: ✅ Confirmed · 🔶 Assumption · ⚠ Decision · 🔒 Approval (see [README](README.md)).
 
 ## Child tasks at a glance
 
 | ID | Title | Type | Status | Hard dependencies | Gate | Approval |
 |---|---|---|---|---|---|---|
-| STORE-P0-007-01 | Fix the inverted logout revocation | Security | Not started | — | Yes | — |
-| STORE-P0-007-02 | Fix the refresh-token request contract | Backend, Frontend | Not started | — | Yes | ⚠ D13 |
-| STORE-P0-007-03 | Use UTC for every token timestamp | Backend | Not started | — | No | — |
-| STORE-P0-007-04 | Remove the login timing difference | Security | Not started | — | Yes | — |
-| STORE-P0-007-05 | Make auth rate limiting work behind nginx | Security, DevOps | Not started | — (soft: 010-01) | Yes | — |
-| STORE-P0-007-06 | Restrict roles to a fixed set | Security | Not started | — | Yes | — |
-| STORE-P0-007-07 | Enforce unique usernames in the database | Database | Not started | — | Yes | 🔒 migration |
-| STORE-P0-007-08 | Remove dead auth code and the duplicated token issuing | Backend | Not started | — | No | — |
-| STORE-P0-007-09 | Keep the frontend session consistent across tabs | Frontend | Not started | — (soft: 007-02) | No | — |
-| STORE-P0-007-10 | Fix the coupon-preview authorization | Backend | Not started | — | No | — |
+| STORE-P0-007-01 | Fix the inverted logout revocation | Security | APPROVED (uncommitted) | — | Yes | — |
+| STORE-P0-007-02 | Fix the refresh-token request contract | Backend, Frontend | BLOCKED: D13 needs a sessions table; Q2 migration | — | Yes | ⚠ D13 |
+| STORE-P0-007-03 | Use UTC for every token timestamp | Backend | APPROVED (uncommitted) | — | No | — |
+| STORE-P0-007-04 | Remove the login timing difference | Security | APPROVED (uncommitted) | — | Yes | — |
+| STORE-P0-007-05 | Make auth rate limiting work behind nginx | Security, DevOps | APPROVED code part (uncommitted); compose part BLOCKED (Q11) | — (soft: 010-01) | Yes | — |
+| STORE-P0-007-06 | Restrict roles to a fixed set | Security | APPROVED (uncommitted) | — | Yes | — |
+| STORE-P0-007-07 | Enforce unique usernames in the database | Database | BLOCKED: Q2 migration | — | Yes | 🔒 migration |
+| STORE-P0-007-08 | Remove dead auth code and the duplicated token issuing | Backend | APPROVED (uncommitted) | — | No | — |
+| STORE-P0-007-09 | Keep the frontend session consistent across tabs | Frontend | APPROVED (uncommitted) | — (soft: 007-02) | No | — |
+| STORE-P0-007-10 | Fix the coupon-preview authorization | Backend | APPROVED (uncommitted) | — | No | — |
 
 Suggested order inside this file: 007-08 together with 007-02 and 007-03, because all three rewrite the same token code in `Domain/Auth/AuthService.cs`. Then 007-01 and 007-04 in the same file. 007-05, 007-06, 007-07 and 007-10 are independent of each other.
 
@@ -30,7 +30,7 @@ Suggested order inside this file: 007-08 together with 007-02 and 007-03, becaus
 | Title | Fix authentication and session security |
 | Priority | P0 · launch gate |
 | Type | Security |
-| Status | Not started |
+| Status | IN PROGRESS |
 | Approval | 🔒 007-07 applies a migration with a unique index; ⚠ D13 (single session per user) shapes 007-02 |
 
 ### Problem description
@@ -47,15 +47,15 @@ The sign-in, refresh and sign-out flows have defects that each break security or
 ### Current implementation
 
 - ✅ **Token issuing**
-  - `Domain.Auth.AuthService` is the registered `IAuthService` ([AuthSetup.cs:15](../../../StoreBackend/RestApi/Setup/Auth/AuthSetup.cs#L15)).
-  - It builds the claims, signing key and JWT twice: in `Login` ([AuthService.cs:28-53](../../../StoreBackend/Domain/Auth/AuthService.cs#L28-L53)) and in `GetRefreshTokken` ([AuthService.cs:104-122](../../../StoreBackend/Domain/Auth/AuthService.cs#L104-L122)).
-  - Refresh tokens are 64 random bytes ([AuthService.cs:70-76](../../../StoreBackend/Domain/Auth/AuthService.cs#L70-L76)), stored as a BCrypt hash on the `User` row, so there is one session per user.
-- ✅ **Logout** returns early when the token is valid and revokes when it is not ([AuthService.cs:142-155](../../../StoreBackend/Domain/Auth/AuthService.cs#L142-L155)). The endpoint has no `[Authorize]`, no validator and no rate limit ([AuthController.cs:65-74](../../../StoreBackend/RestApi/Auth/Controllers/AuthController.cs#L65-L74)).
-- ✅ **Refresh lookup.** Refresh finds the user by `RefreshTokkenParams.Email`, which carries the username ([AuthService.cs:80](../../../StoreBackend/Domain/Auth/AuthService.cs#L80)). The validator requires that field to be an email address ([RefreshRequestValidator.cs:18-24](../../../StoreBackend/RestApi/Auth/Validators/RefreshRequestValidator.cs#L18-L24)).
-- ✅ **Rate limiter.** `AuthLimiter` is a fixed window of 5 per minute, partitioned by `Connection.RemoteIpAddress` ([Program.cs:33-50](../../../StoreBackend/RestApi/Program.cs#L33-L50)). `UseForwardedHeaders` is never called. The nginx config committed in `91741dc` ([nginx.conf:10-15](../../../Store-frontend/nginx.conf#L10-L15)) proxies `/api/` and sets `X-Forwarded-For`.
+  - `Domain.Auth.AuthService` is the registered `IAuthService` ([AuthSetup.cs:29](../../../StoreBackend/RestApi/Setup/Auth/AuthSetup.cs#L29)).
+  - At `91741dc` it built the claims, signing key and JWT twice: in `Login` (`AuthService.cs:28-53`) and in `GetRefreshTokken` (`AuthService.cs:104-122`). 007-08 replaced both with one call to `IJwtTokenGenerator` (uncommitted).
+  - Refresh tokens are 64 random bytes ([AuthService.cs:66-72](../../../StoreBackend/Domain/Auth/AuthService.cs#L66-L72)), stored as a BCrypt hash on the `User` row, so there is one session per user.
+- ✅ **Logout** returns early when the token is valid and revokes when it is not ([AuthService.cs](../../../StoreBackend/Domain/Auth/AuthService.cs) (lines 92-105 at `31e0ada`)). The endpoint has no `[Authorize]`, no validator and no rate limit ([AuthController.cs:75-88](../../../StoreBackend/RestApi/Auth/Controllers/AuthController.cs#L75-L88) (before 007-01)).
+- ✅ **Refresh lookup.** Refresh finds the user by `RefreshTokkenParams.Email`, which carries the username ([AuthService.cs:76](../../../StoreBackend/Domain/Auth/AuthService.cs#L76)). The validator requires that field to be an email address ([RefreshRequestValidator.cs:18-24](../../../StoreBackend/RestApi/Auth/Validators/RefreshRequestValidator.cs#L18-L24)).
+- ✅ **Rate limiter.** `AuthLimiter` is a fixed window of 5 per minute, partitioned by `Connection.RemoteIpAddress` ([ApiPipelineSetup.cs:21](../../../StoreBackend/RestApi/Setup/ApiPipelineSetup.cs#L21) and [RateLimitingSetup.cs:38-72](../../../StoreBackend/RestApi/Setup/RateLimitingSetup.cs#L38-L72)). `UseForwardedHeaders` is never called. The nginx config committed in `91741dc` ([nginx.conf:10-15](../../../Store-frontend/nginx.conf#L10-L15)) proxies `/api/` and sets `X-Forwarded-For`.
 - ✅ **Roles** appear in 37 `[Authorize(Roles = …)]` attributes: 22 `"Admin"` and 15 `"User,Admin"`. There is also one `IsInRole("Admin")` call ([UserOwnerOrAdminHandler.cs:11](../../../StoreBackend/RestApi/Users/Authorization/UserOwnerOrAdminHandler.cs#L11)). Neither validator restricts the value ([CreateUserRequestValidator.cs:26-29](../../../StoreBackend/RestApi/Users/Validators/CreateUserRequestValidator.cs#L26-L29); `UpdateUserRequestValidator.cs` has no `Role` rule).
 - ✅ **Usernames.** `Users.Username` is required but has no index ([ApplicationDbContext.cs:415-429](../../../StoreBackend/Data/ApplicationDbContext.cs#L415-L429); the model snapshot's `Users` block has only the primary key).
-- ✅ **Frontend.** `localStorage` key `STOR.session` holds `{accessToken, refreshToken}` ([auth-store.ts:5](../../../Store-frontend/src/app/core/services/common/auth-store.ts#L5)). Any refresh error clears the session ([session.ts:54-57](../../../Store-frontend/src/app/core/services/common/session.ts#L54-L57)).
+- ✅ **Frontend.** `localStorage` key `STOR.session` holds `{accessToken, refreshToken}` ([auth-store.ts:5](../../../Store-frontend/src/app/core/services/common/auth-store.ts#L5)). Any refresh error cleared the session; since 007-09 only a rejected refresh (400 or 401) does ([session.ts:146-158](../../../Store-frontend/src/app/core/services/common/session.ts#L146-L158)).
 
 ### Required changes
 
@@ -144,7 +144,7 @@ Each child task gives its own steps. Across the parent:
 | Title | Fix the inverted logout revocation |
 | Priority | P0 · launch gate |
 | Type | Security |
-| Status | Not started |
+| Status | APPROVED (uncommitted), steps 1–3, 5, 6. Developer 1; independent review PASS by Reviewer 1 (2026-12-26, 1 round, no findings). Step 4 waits for 007-02. Awaiting the owner's commit approval |
 | Gate | Yes |
 | Approval | — |
 
@@ -156,17 +156,17 @@ The status code also reveals whether a username exists: an unknown username thro
 
 ### Current implementation
 
-- ✅ **Revocation logic.** [AuthService.cs:142-155](../../../StoreBackend/Domain/Auth/AuthService.cs#L142-L155):
+- ✅ **Revocation logic.** [AuthService.cs](../../../StoreBackend/Domain/Auth/AuthService.cs) (lines 92-105 at `31e0ada`):
   ```csharp
   bool refreshValid = BCrypt.Net.BCrypt.Verify(logoutParams.RefreshToken, user.RefreshTokenHash);
   if (refreshValid)
       return;
   user.RefreshTokenRevokeAt = DateTime.UtcNow;
   ```
-- ✅ **Unknown username** gets 401 ([AuthService.cs:144-145](../../../StoreBackend/Domain/Auth/AuthService.cs#L144-L145)). `GlobalExceptionHandler` maps `UnauthorizedAccessException` to 401.
-- ✅ **Endpoint.** [AuthController.cs:65-74](../../../StoreBackend/RestApi/Auth/Controllers/AuthController.cs#L65-L74) has no `[Authorize]`, no `[UseBodyValidator]` and no `[EnableRateLimiting]`. It returns 200 with `{ message }`.
+- ✅ **Unknown username** gets 401 ([AuthService.cs](../../../StoreBackend/Domain/Auth/AuthService.cs) (lines 94-95 at `31e0ada`)). `GlobalExceptionHandler` maps `UnauthorizedAccessException` to 401.
+- ✅ **Endpoint.** [AuthController.cs:75-88](../../../StoreBackend/RestApi/Auth/Controllers/AuthController.cs#L75-L88) (before 007-01) has no `[Authorize]`, no `[UseBodyValidator]` and no `[EnableRateLimiting]`. It returns 200 with `{ message }`.
 - ✅ **Request DTO.** `LogoutRequest { Email, RefreshToken }` ([LogoutRequest.cs](../../../StoreBackend/RestApi/Auth/DTOs/Requests/LogoutRequest.cs)).
-- ✅ **Frontend.** The frontend calls logout best-effort after clearing local state ([session.ts:29-39](../../../Store-frontend/src/app/core/services/common/session.ts#L29-L39)).
+- ✅ **Frontend.** The frontend calls logout best-effort after clearing local state ([session.ts:62-72](../../../Store-frontend/src/app/core/services/common/session.ts#L62-L72)).
 - 🔶 **Users who never signed in** have `RefreshTokenHash = string.Empty` ([UserService.cs:25](../../../StoreBackend/Domain/Users/Services/UserService.cs#L25)). `BCrypt.Verify(token, "")` is expected to throw a salt-parse exception, which would answer 500. Verify this in a test.
 
 ### Required changes
@@ -214,11 +214,11 @@ None.
 
 ### Acceptance criteria
 
-- [ ] After a successful logout, refreshing with the same token returns 401.
-- [ ] Logout with a wrong token leaves the victim's refresh token working.
-- [ ] Logout with an unknown username or token gives the same status and body as a successful logout.
-- [ ] Logout for a user with an empty `RefreshTokenHash` returns 204, not 500.
-- [ ] The sixth logout from one client within a minute returns 429.
+- [x] After a successful logout, refreshing with the same token returns 401.
+- [x] Logout with a wrong token leaves the victim's refresh token working.
+- [x] Logout with an unknown username or token gives the same status and body as a successful logout.
+- [x] Logout for a user with an empty `RefreshTokenHash` returns 204, not 500.
+- [x] The sixth logout from one client within a minute returns 429.
 
 ### Test scenarios
 
@@ -239,15 +239,33 @@ None.
 
 ### Definition of Done
 
-- [ ] Code reviewed. Integration tests on the 011-02 harness assert the database state, not only the status code.
-- [ ] The frontend still signs out cleanly (manual check plus a `session` unit test).
-- [ ] [docs/api/auth.md](../../../docs/api/auth.md) is updated, and the logout quirk is removed.
+- [ ] Code reviewed. Integration tests on the 011-02 harness assert the database state, not only the status code. *(Reviewed: yes. Database-backed tests wait for 011-02 and Docker. The service tests assert the written fields through the repository.)*
+- [x] The frontend still signs out cleanly (manual check plus a `session` unit test). *(The frontend ignores the response body. `session.spec.ts` from 011-05 covers sign-out with an empty response and with a failed call. No manual check yet.)*
+- [x] [docs/api/auth.md](../../../docs/api/auth.md) is updated, and the logout quirk is removed.
 - [ ] CI is green (once 011-06 exists).
 
 ### Risks and notes
 
 - Returning 204 for unknown users removes the current 401-versus-200 username oracle. Keep it that way in later changes.
 - Revoking only the presented token is moot while there is one session per user (D13). If multi-session arrives later, revoke by session, not by user.
+- **Implemented (2026-12-26, uncommitted): steps 1–3, 5 and 6.** Developer 1; Reviewer 1; review PASS in round 1, with no findings.
+  - `AuthService.Logout` revokes only when the presented token matches. It sets `RefreshTokenRevokeAt`, clears `RefreshTokenHash` and `RefreshTokenExpiresAt`, and saves.
+  - An unknown user, a soft-deleted user, an empty stored hash or a wrong token gets no write and no exception. `Verify` never runs on an empty hash.
+  - `POST /api/auth/logout` answers 204 with no body in every case. Validation failures get 400 and rate limiting gets 429.
+  - New `LogoutRequestValidator` checks that the token is present and at most 200 characters, and the email is at most 256 characters. It deliberately has no email-format rule.
+  - New dedicated `LogoutLimiter`: 5 per minute per IP, a separate bucket from login.
+  - The limiter registration moved from `Program.cs` to `RestApi/Setup/RateLimitingSetup.cs` (`AddAuthRateLimiting`). `AuthLimiter` and the middleware order are unchanged.
+  - [docs/api/auth.md](../../../docs/api/auth.md) and [docs/api/README.md](../../../docs/api/README.md) are updated.
+- **Tests.**
+  - New `Domain.Test/Auth/AuthServiceLogoutTests.cs`.
+  - New `RestApi.Test/Auth/LogoutEndpointTests.cs`. It runs the real `AuthController`, `AddAuth`, error handling, rate limiting and Domain `AuthService` over an in-memory user table.
+  - Results: RestApi.Test 115/115, Domain.Test 27/27, Data.Test 4/4, Sheard.Test 1/1. All 20 reviewer mutations were caught.
+- **Left for other tasks:**
+  - Step 4 waits for 007-02.
+  - The timing difference between an unknown user and a wrong token goes to 007-04.
+  - The custom “Too many login attempts” middleware never runs, because a rejected request stops at `UseRateLimiter`, so every 429 has an empty body. 007-05 owns the 429 message.
+  - Behind one shared IP, which is the case until 007-05, a 429 on logout leaves that refresh token valid while the client has already discarded it.
+- **From the 011-01 test audit (2026-12-26, [test-audit.md](../../testing/test-audit.md)):** no backend test calls `AuthService.Logout`. Test logout through the service: an unknown username, a valid token, and an invalid token.
 
 ---
 
@@ -259,7 +277,7 @@ None.
 | Title | Fix the refresh-token request contract |
 | Priority | P0 · launch gate |
 | Type | Backend, Frontend |
-| Status | Not started |
+| Status | BLOCKED: D13 needs a sessions table; Q2 migration |
 | Gate | Yes |
 | Approval | ⚠ D13: whether one session per user is acceptable for P0 |
 
@@ -270,10 +288,10 @@ Refresh needs two things: the refresh token, and the username sent in a field ca
 ### Current implementation
 
 - ✅ **Validator.** [RefreshRequestValidator.cs:18-24](../../../StoreBackend/RestApi/Auth/Validators/RefreshRequestValidator.cs#L18-L24) applies `.EmailAddress()` to `Email`.
-- ✅ **Lookup.** `GetRefreshTokken` looks the user up with `FindByUsername(refreshTokkenParams.Email)` ([AuthService.cs:80](../../../StoreBackend/Domain/Auth/AuthService.cs#L80)). It then checks revocation (:84), expiry (:90) and the BCrypt match (:96), and rotates the token (:126-132).
-- ✅ **Storage.** The token is 64 random bytes in Base64 ([AuthService.cs:70-76](../../../StoreBackend/Domain/Auth/AuthService.cs#L70-L76)), stored as `BCrypt.HashPassword(refreshToken)` ([AuthService.cs:57](../../../StoreBackend/Domain/Auth/AuthService.cs#L57), :128).
-- ✅ **Frontend request.** The frontend sends `{ email, refreshToken }` ([auth.ts:26-32](../../../Store-frontend/src/app/core/services/api/auth.ts#L26-L32)). `email` is read from the `emailaddress` claim, which holds the username ([jwt.ts:8](../../../Store-frontend/src/app/core/utils/jwt.ts#L8), [auth-store.ts:46](../../../Store-frontend/src/app/core/services/common/auth-store.ts#L46)).
-- ✅ **Frontend error handling.** Any refresh error clears the session ([session.ts:54-57](../../../Store-frontend/src/app/core/services/common/session.ts#L54-L57)).
+- ✅ **Lookup.** `GetRefreshTokken` looks the user up with `FindByUsername(refreshTokkenParams.Email)` ([AuthService.cs:76](../../../StoreBackend/Domain/Auth/AuthService.cs#L76)). It then checks revocation (:84), expiry (:90) and the BCrypt match (:96), and rotates the token (:126-132).
+- ✅ **Storage.** The token is 64 random bytes in Base64 ([AuthService.cs:66-72](../../../StoreBackend/Domain/Auth/AuthService.cs#L66-L72)), stored as `BCrypt.HashPassword(refreshToken)` ([AuthService.cs:53](../../../StoreBackend/Domain/Auth/AuthService.cs#L53), :128).
+- ✅ **Frontend request.** The frontend sends `{ email, refreshToken }` ([auth.ts:26-32](../../../Store-frontend/src/app/core/services/api/auth.ts#L26-L32)). `email` is read from the `emailaddress` claim, which holds the username ([jwt.ts:8](../../../Store-frontend/src/app/core/utils/jwt.ts#L8), [auth-store.ts:50](../../../Store-frontend/src/app/core/services/common/auth-store.ts#L50)).
+- ✅ **Frontend error handling.** Any refresh error cleared the session. **Changed by 007-09:** only a rejected refresh (400 or 401) clears it now ([session.ts:146-158](../../../Store-frontend/src/app/core/services/common/session.ts#L146-L158)).
 - ✅ **Test data hides the defect.** The frontend test uses the username `a@b.c` ([auth-interceptor.spec.ts:79](../../../Store-frontend/src/app/core/interceptors/auth-interceptor.spec.ts#L79)), so it passes against a backend rule that real usernames may fail.
 
 ### Required changes
@@ -298,7 +316,7 @@ Refresh needs two things: the refresh token, and the username sent in a field ca
 7. Frontend:
    - `ApiAuthService.refresh(refreshToken)` and `logout(refreshToken)`.
    - `SessionService.refresh` no longer reads `store.email()`.
-   - In `catchError`, clear the session only for 400 and 401 responses from refresh, not for network errors or 5xx. This is a behaviour change: a dropped connection should not sign the user out.
+   - In `catchError`, clear the session only for 400 and 401 responses from refresh, not for network errors or 5xx. This is a behaviour change: a dropped connection should not sign the user out. **Done by 007-09 (2026-12-26).**
 8. Update the tests: `auth-interceptor.spec.ts` asserts the new body. Use a username without `@` in the test data.
 9. Update the refresh and logout sections and the quirks list in [docs/api/auth.md](../../../docs/api/auth.md).
 10. Release the backend and frontend together, and announce that every user must sign in once.
@@ -338,7 +356,7 @@ Refresh needs two things: the refresh token, and the username sent in a field ca
 - [ ] A user named `hussen.iq` signs in and refreshes successfully.
 - [ ] The refresh body has no username. The server does not log the username on refresh failures; it logs the user id if found.
 - [ ] A rotated (old) token returns 401.
-- [ ] A network error during refresh does not clear the frontend session. A 401 from refresh does.
+- [x] A network error during refresh does not clear the frontend session. A 401 from refresh does. *(Met by 007-09, 2026-12-26.)*
 
 ### Test scenarios
 
@@ -370,7 +388,9 @@ Refresh needs two things: the refresh token, and the username sent in a field ca
 
 - Doing this in the same release as JWT key rotation (001-02) means users sign in again only once.
 - Reuse detection, revoking the whole session when an old token is replayed, needs the previous hash or a session table. That is P1.
-- The access-token claim named "email" still carries the username ([AuthService.cs:35](../../../StoreBackend/Domain/Auth/AuthService.cs#L35)). Renaming it to `unique_name` or `ClaimTypes.Name` is cleaner but breaks [jwt.ts:8](../../../Store-frontend/src/app/core/utils/jwt.ts#L8). Leave it for P0 unless 006-01 introduces real emails.
+- The access-token claim named "email" still carries the username ([JwtTokenGenerator.cs:22](../../../StoreBackend/RestApi/Setup/Auth/JwtTokenGenerator.cs#L22)). Renaming it to `unique_name` or `ClaimTypes.Name` is cleaner but breaks [jwt.ts:8](../../../Store-frontend/src/app/core/utils/jwt.ts#L8). Leave it for P0 unless 006-01 introduces real emails.
+- **From the 011-01 test audit (2026-12-26, [test-audit.md](../../testing/test-audit.md)):** the refresh spec in `auth-interceptor.spec.ts` uses the username `a@b.c`, so the email-format rule never runs. Use a username without "@" and match the new request contract.
+- **From the 007-09 review (2026-12-26):** make rotation conditional on the hash that was just verified, for example with a concurrency token on the session row, so that of two refreshes racing with the same token only one wins and the other gets 401. Without Web Locks (plain HTTP), two tabs can otherwise both get 200, and one keeps a token the server has already replaced (tracker I13). Also drop the no-op `RefreshTokenRevokeAt = null` on the refresh success path (007-04 note).
 
 ---
 
@@ -382,7 +402,7 @@ Refresh needs two things: the refresh token, and the username sent in a field ca
 | Title | Use UTC for every token timestamp |
 | Priority | P0 · not a launch gate |
 | Type | Backend |
-| Status | Not started |
+| Status | APPROVED (uncommitted). Developer 2; independent review PASS by Reviewer 2 (2026-12-26, 1 round). Awaiting the owner's commit approval |
 | Gate | No |
 | Approval | — |
 
@@ -392,9 +412,11 @@ Expiry times are written with local time and checked against UTC. On a machine w
 
 ### Current implementation
 
-- ✅ **Writes use local time.** `DateTime.Now.AddMinutes(30)` for the JWT ([AuthService.cs:51](../../../StoreBackend/Domain/Auth/AuthService.cs#L51), :120). `DateTime.Now.AddDays(7)` for refresh expiry (:58, :129).
+Recorded when the task was planned. 007-03 has since changed this code (see "Implemented" below).
+
+- ✅ **Writes use local time.** `DateTime.Now.AddMinutes(30)` for the JWT ([AuthService.cs](../../../StoreBackend/Domain/Auth/AuthService.cs) (line 51 at `31e0ada`), :120). `DateTime.Now.AddDays(7)` for refresh expiry (:58, :129).
 - ✅ **Checks and revocation use UTC.** The check is `RefreshTokenExpiresAt <= DateTime.UtcNow` (:90). Revocation uses `DateTime.UtcNow` (:151).
-- ✅ **Columns.** Npgsql legacy timestamp behaviour is on ([Data/DataSetup.cs:43](../../../StoreBackend/Data/DataSetup.cs#L43)), and the columns are `timestamp without time zone`. The `Kind` is lost when a value is read back.
+- ✅ **Columns.** Npgsql legacy timestamp behaviour is on ([Data/DataSetup.cs:41](../../../StoreBackend/Data/DataSetup.cs#L41)), and the columns are `timestamp without time zone`. The `Kind` is lost when a value is read back.
 - 🔶 **Containers.** They run in UTC (base image default), so production is probably unaffected today.
 - ✅ **No `TimeProvider`** is used anywhere in the backend.
 
@@ -432,8 +454,8 @@ None. Existing rows have local-time expiries, and they are overwritten on the ne
 
 ### Acceptance criteria
 
-- [ ] No `DateTime.Now` remains in the auth code.
-- [ ] With a fake `TimeProvider`, a refresh token is valid at 7 days minus 1 second and refused at exactly 7 days.
+- [x] No `DateTime.Now` remains in the auth code.
+- [x] With a fake `TimeProvider`, a refresh token is valid at 7 days minus 1 second and refused at exactly 7 days.
 
 ### Test scenarios
 
@@ -444,12 +466,20 @@ None. Existing rows have local-time expiries, and they are overwritten on the ne
 
 ### Definition of Done
 
-- [ ] Reviewed. Unit tests with a fake clock exist in `Domain.Test` (needs 011-03) or the integration harness.
-- [ ] CI is green.
+- [x] Reviewed (Reviewer 2, 1 round, no findings). Unit tests with a fake clock exist in `Domain.Test`, plus one wiring test in `RestApi.Test`.
+- [ ] CI is green. Waits for the first GitHub run (011-06).
 
 ### Risks and notes
 
 - Low risk. The JWT `exp` claim is already correct: `JwtSecurityToken` converts local times to UTC.
+- **From the 007-04 review (2026-12-26):** add a test that signing in again clears a revocation left by logout: sign in, sign out, sign in, then refresh succeeds. Today’s code is correct, but removing `RefreshTokenRevokeAt = null` from `Login` passes the whole suite (mutation M13). A user who signed out once would then never be able to refresh again. This task touches the same lines in `Login`. *(Added by 007-03.)*
+- **Implemented (2026-12-26, uncommitted).** Developer 2 (moved from Developer 1); Reviewer 2; 1 review round, no findings.
+  - `AuthService` takes the registered `TimeProvider` (the existing `TryAddSingleton(TimeProvider.System)` in `AuthSetup.cs`). All four clock reads use it in UTC: the sign-in expiry, the refresh expiry, the expiry check and logout's revocation. Before, two of them used local time.
+  - `JwtTokenGenerator` already used the injected clock (007-08), so the access token's `exp` and the refresh expiry now follow one clock. No `DateTime.Now` or `DateTime.UtcNow` remains in the auth code.
+  - The `<=` check, token contents, the legacy timestamp switch and the schema are unchanged. Reviewer 2 checked that writing UTC values under the legacy switch cannot throw or shift; the app already writes about 40 `DateTime.UtcNow` values to the same kind of column.
+  - Sessions already stored with a local-time expiry keep it until their next sign-in or refresh (up to 3 extra hours on a UTC+3 host). The containers run in UTC.
+  - Tests: `AuthServiceClockTests` (7 cases, a fake clock in 2040, zones UTC and UTC+3): valid at 7 days minus 1 second, refused at exactly 7 days, the revocation stamped from the clock, and the M13 test. `AuthClockWiringTests` (1 case): through `AddAuth`, both expiries follow one registered fake clock. Domain tests 45 → 52, RestApi 227 → 228. Reviewer 2 ran 14 mutations: 13 caught, and the 14th changes nothing (refresh already refuses a revoked token).
+  - `docs/api/auth.md` says the expiry is stored in UTC and refused at exactly 7 days; the local-time quirk is removed.
 
 ---
 
@@ -461,7 +491,7 @@ None. Existing rows have local-time expiries, and they are overwritten on the ne
 | Title | Remove the login timing difference |
 | Priority | P0 · launch gate |
 | Type | Security |
-| Status | Not started |
+| Status | APPROVED (uncommitted). Developer 1; independent review PASS by Reviewer 1 (2026-12-26, 2 rounds). Awaiting the owner's commit approval |
 | Gate | Yes |
 | Approval | — |
 
@@ -471,7 +501,7 @@ For an unknown username, login returns at once. For a known username with a wron
 
 ### Current implementation
 
-- ✅ **Unknown user** throws before any hashing ([AuthService.cs:16-17](../../../StoreBackend/Domain/Auth/AuthService.cs#L16-L17)).
+- ✅ **Unknown user** throws before any hashing ([AuthService.cs](../../../StoreBackend/Domain/Auth/AuthService.cs) (lines 16-17 at `31e0ada`)).
 - ✅ **Known user** runs `BCrypt.Verify` first (:19), then throws (:24).
 - ✅ **Same message.** The message is identical in both cases, and a test checks that ([GlobalExceptionHandlerTests.cs:128-142](../../../StoreBackend/RestApi.Test/ErrorHandling/GlobalExceptionHandlerTests.cs#L128-L142)). That test exercises only the exception handler, not `AuthService`, so it says nothing about timing.
 
@@ -506,8 +536,8 @@ None.
 
 ### Acceptance criteria
 
-- [ ] Over 50 attempts each, the median response times for an unknown user and for a wrong password differ by less than 20% (measured locally; not a CI gate, because timing tests are flaky).
-- [ ] The response bodies and statuses stay identical.
+- [x] Over 50 attempts each, the median response times for an unknown user and for a wrong password differ by less than 20% (measured locally; not a CI gate, because timing tests are flaky). Measured twice, see the timing record below: at most 0.6% (Developer 1) and 1.2% (Reviewer 1).
+- [x] The response bodies and statuses stay identical (endpoint test in `LogoutEndpointTests.cs`: unknown, deleted and wrong-password logins give identical 401 responses).
 
 ### Test scenarios
 
@@ -518,13 +548,26 @@ None.
 
 ### Definition of Done
 
-- [ ] Reviewed. The timing measurement is attached to the PR.
-- [ ] Integration test for equal responses.
-- [ ] CI is green.
+- [x] Reviewed (Reviewer 1, 2 rounds). The timing measurement is recorded below, because there is no PR yet.
+- [x] Integration test for equal responses (through the real endpoint, in-memory users).
+- [ ] CI is green. Waits for 011-06.
 
 ### Risks and notes
 
 - This adds one BCrypt verification per unknown-user attempt. The rate limiter (007-05) bounds the cost.
+- **From the 011-01 test audit (2026-12-26, [test-audit.md](../../testing/test-audit.md)):** the "same words for every authentication failure" test builds the exceptions itself and never calls `AuthService`. Add a test that goes through `Login` for both an unknown user and a wrong password.
+- **Implemented (2026-12-26, Developer 1; Reviewer 1 PASS in round 2).**
+  - Login and logout run exactly one BCrypt verification in every case. An unknown user, or an account with no stored refresh token, is checked against a stand-in hash made once per process from a random secret at the library's default cost (11), the same cost as passwords and refresh tokens.
+  - All BCrypt calls in `AuthService` go through a new `IPasswordHasher` seam (`BCryptPasswordHasher`), except the stand-in hash itself, which is made in a static constructor.
+  - A wrong password logs the user id, not the username. Unknown usernames are not logged.
+  - Tests count verifications through the seam, so none depends on a clock. The suite also pins refresh's current branches (revoked, expired, never signed in, wrong token, unknown account, success), which had no tests before.
+- **Timing record (in place of the PR attachment).** Real controller, validators, `AuthService` and hasher; hashes at cost 11; in-memory users; rate limiter off; Release build; 50 samples per case after warm-up.
+  - Developer 1: login 0.2–0.6% apart, logout 0.2–0.4% apart. Before the fix: 0.5 ms for an unknown user against 110 ms for a wrong password.
+  - Reviewer 1, independently, case order rotated each round. Medians without logging: login 105.3 / 105.1 / 105.0 ms (unknown / wrong password / deleted); logout 104.8 / 104.8 / 104.8 ms (unknown / wrong token / no stored token). With default logging the worst case was 1.2%. Control run with the old early returns put back: 0.2 ms against 103.9 ms, so the method does detect the leak.
+- **Left for later (from the review):**
+  - No test checks that signing in again clears a revocation left by logout (mutation M13 survives). Today's code is correct. The test is added in 007-03, which touches the same login lines. *(Done in 007-03.)*
+  - The `RefreshTokenRevokeAt = null` line on refresh's success path is a no-op, because a revoked session never gets there. 007-02 can drop it.
+  - Optional design: move the stand-in hash into `BCryptPasswordHasher`, so one class owns the cost. Optional rename: `LogoutEndpointTests` to `AuthEndpointTests`.
 
 ---
 
@@ -536,7 +579,7 @@ None.
 | Title | Make auth rate limiting work behind nginx |
 | Priority | P0 · launch gate |
 | Type | Security, DevOps |
-| Status | Not started |
+| Status | APPROVED code part (uncommitted). Developer 1; independent review PASS by Reviewer 1 (2026-12-26, 2 rounds). Compose part BLOCKED on Q11; the launch gate stays open until it is done. Awaiting the owner's commit approval for the code part |
 | Gate | Yes |
 | Approval | — |
 
@@ -548,11 +591,11 @@ Turning on forwarded headers naively makes it spoofable instead. The backend's p
 
 ### Current implementation
 
-- ✅ **Limiter partition.** The partition key is `httpContext.Connection.RemoteIpAddress` ([Program.cs:37-49](../../../StoreBackend/RestApi/Program.cs#L37-L49)): fixed window, 5 per minute, no queue.
+- ✅ **Limiter partition.** The partition key is `httpContext.Connection.RemoteIpAddress`: fixed window, 5 per minute, no queue. After 007-05 it is 10 per minute for login (refresh has its own 30 per minute), still keyed on that address ([RateLimitingSetup.cs:97-105](../../../StoreBackend/RestApi/Setup/RateLimitingSetup.cs#L97-L105)), which is now the client's own when a trusted proxy names it.
 - ✅ **Forwarded headers** are not configured: `UseForwardedHeaders` is never called ([Program.cs](../../../StoreBackend/RestApi/Program.cs)).
 - ✅ **nginx.** The nginx config sets `X-Real-IP`, `X-Forwarded-For` and `X-Forwarded-Proto` ([nginx.conf:10-15](../../../Store-frontend/nginx.conf#L10-L15)).
 - ✅ **Published port.** Compose publishes the backend on `8080:8080` ([docker-compose.yml:25-26](../../../Store-deployment/docker-compose.yml#L25-L26)) and defines no named network.
-- ✅ **Rejection message.** A custom middleware writes "Too many login attempts…" for every 429 ([Program.cs:86-94](../../../StoreBackend/RestApi/Program.cs#L86-L94)). Any future limiter would reuse that message.
+- ✅ **Rejection message.** A custom middleware wrote "Too many login attempts…" after every 429. It was registered after `UseRateLimiter`, which answers a rejection without calling the next middleware, so the message never reached the client: rejected requests got an empty body. 007-05 replaces it with `OnRejected` ([RateLimitingSetup.cs:47-61](../../../StoreBackend/RestApi/Setup/RateLimitingSetup.cs#L47-L61)).
 
 ### Required changes
 
@@ -602,9 +645,9 @@ None.
 
 ### Acceptance criteria
 
-- [ ] Two clients with different public IPs behind nginx each get their own 5-per-minute window.
-- [ ] A request sent with a forged `X-Forwarded-For` header does not get a fresh bucket, whether it comes through nginx (only the last hop is used) or straight at the backend (unreachable or untrusted).
-- [ ] Logs show the real client IP for requests through nginx.
+- [ ] Two clients with different public IPs behind nginx each get their own 5-per-minute window. **Code part met** (tests through the shared pipeline; the window is now 10 sign-ins a minute, see below). In production it holds only once the deployment sets `ForwardedHeaders__KnownProxies__0` (Q11).
+- [ ] A request sent with a forged `X-Forwarded-For` header does not get a fresh bucket, whether it comes through nginx (only the last hop is used) or straight at the backend (unreachable or untrusted). **Code part met:** only the right-most hop from a configured proxy is used, and the header is ignored from anyone else or when no proxy is configured. "Unreachable" needs port 8080 closed (Q11).
+- [ ] Logs show the real client IP for requests through nginx. Partly: the rate-limit warning logs the forwarded client IP; nothing else in the API logs addresses.
 
 ### Test scenarios
 
@@ -628,6 +671,19 @@ None.
 
 - Per-username throttling lets an attacker lock a known account out for a while. Keep that window short, and do not apply it to refresh.
 - If hosting later adds another proxy or a CDN in front of nginx, `ForwardLimit` and the trusted addresses must change (010-06, D11).
+- **Code part implemented (2026-12-26, Developer 1; Reviewer 1 PASS in round 2).**
+  - **Forwarded headers** (`ForwardedHeadersSetup.cs`): trusted proxies come only from `ForwardedHeaders__KnownProxies__0`, `__1` and so on. With nothing configured no one is trusted. Clearing both trust lists and leaving them empty would make ASP.NET Core trust every caller, so the code switches forwarding off instead. `ForwardLimit = 1`. IPv4 entries must be written in canonical form, because `010.0.0.2` would otherwise be read as octal 8.0.0.2. `::ffff:` entries are converted to IPv4. A bad entry stops start-up and names the key.
+  - **Shared pipeline** (`ApiPipelineSetup.cs`): `Program.cs` and the tests run the same registrations and the same middleware order. Forwarded headers come before the HTTPS redirect, CORS, the rate limiter and authentication.
+  - **Limits** (`RateLimitingSetup.cs`, named constants):
+    - login: 10 a minute per IP, plus 5 per 15 minutes per username from any address (an action filter that runs after the body validator and also counts unknown names, so a refusal reveals nothing);
+    - refresh: its own 30 a minute per IP, not limited per username;
+    - logout: 5 a minute per IP.
+  - **429 responses** have the API's usual `{"message": ...}` body, a neutral sentence and `Retry-After` in seconds (always the full window). The old "Too many login attempts" middleware never ran, because it was registered after `UseRateLimiter`, so rejected requests used to get an empty body.
+  - **Tests:** 35 new rate-limiting and proxy tests. Every mutation of the forwarding, the limits and the pipeline order is caught.
+- **Still open:**
+  - Steps 2, 3 and 6 (compose network, pinned nginx address, closing port 8080, compose comments) need Q11. **The launch gate stays open until then:** without `KnownProxies`, production shares one 10-a-minute sign-in bucket and one 30-a-minute refresh bucket across the whole store.
+  - Nothing runs `Program.cs` itself in tests, so a Program-level start-up test belongs with 011-02. No test through the shared pipeline needs CORS or authentication; add a preflight check and a signed-in check there too.
+  - Successful sign-ins count toward the username limit (tracker I10, P1). IPv6 clients are counted per full address. Counters live in one process.
 
 ---
 
@@ -639,7 +695,7 @@ None.
 | Title | Restrict roles to a fixed set |
 | Priority | P0 · launch gate |
 | Type | Security |
-| Status | Not started |
+| Status | APPROVED (uncommitted), code part only. Developer 1; independent review PASS by Reviewer 1 (2026-12-26, 2 rounds). Data check (Q14) and CHECK constraint (Q2) open. Awaiting the owner's commit approval |
 | Gate | Yes |
 | Approval | — (reading the existing role values needs database access; ask the owner) |
 
@@ -652,7 +708,7 @@ A user's role is whatever string an admin typed. `"admin"`, `"Admin "` or `"Admi
 - ✅ **Create.** `CreateUserRequest.Role` is a required free string ([CreateUserRequest.cs:7](../../../StoreBackend/RestApi/Users/DTOs/Requests/CreateUserRequest.cs#L7)). It is validated only as "not empty" ([CreateUserRequestValidator.cs:26-29](../../../StoreBackend/RestApi/Users/Validators/CreateUserRequestValidator.cs#L26-L29)) and stored as given ([UserService.cs:22](../../../StoreBackend/Domain/Users/Services/UserService.cs#L22)).
 - ✅ **Update.** `UpdateUserRequest.Role` is optional with no validation rule ([UpdateUserRequest.cs:7](../../../StoreBackend/RestApi/Users/DTOs/Requests/UpdateUserRequest.cs#L7); [UpdateUserRequestValidator.cs](../../../StoreBackend/RestApi/Users/Validators/UpdateUserRequestValidator.cs)). It is applied as given ([UserService.cs:67](../../../StoreBackend/Domain/Users/Services/UserService.cs#L67)).
 - ✅ **Literals.** 22 `[Authorize(Roles = "Admin")]` and 15 `[Authorize(Roles = "User,Admin")]` across the controllers, plus `IsInRole("Admin")` at [UserOwnerOrAdminHandler.cs:11](../../../StoreBackend/RestApi/Users/Authorization/UserOwnerOrAdminHandler.cs#L11).
-- ✅ **Frontend.** The frontend checks `roles.includes('Admin')` ([auth-store.ts:47](../../../Store-frontend/src/app/core/services/common/auth-store.ts#L47)).
+- ✅ **Frontend.** The frontend checks `roles.includes('Admin')` ([auth-store.ts:51](../../../Store-frontend/src/app/core/services/common/auth-store.ts#L51)).
 - 🔶 **Existing values** in the `Users.Role` column are unknown.
 
 ### Required changes
@@ -697,9 +753,9 @@ Optional CHECK constraint on `Users.Role` (🔒 migration on shared data), and a
 
 ### Acceptance criteria
 
-- [ ] A create or update with `role: "admin"`, `"Admin "` or `"Owner"` returns 400.
-- [ ] No string literal `"Admin"` or `"User,Admin"` remains in attributes. A grep in the PR shows zero.
-- [ ] The existing role values were checked, and the result is recorded in the PR.
+- [x] A create or update with `role: "admin"`, `"Admin "` or `"Owner"` returns 400.
+- [x] No string literal `"Admin"` or `"User,Admin"` remains in attributes. A grep in the PR shows zero.
+- [ ] The existing role values were checked, and the result is recorded in the PR. *(Open: needs the owner’s database access, question Q14 in [TRACKER.md](TRACKER.md).)*
 
 ### Test scenarios
 
@@ -712,14 +768,29 @@ Optional CHECK constraint on `Users.Role` (🔒 migration on shared data), and a
 
 ### Definition of Done
 
-- [ ] Reviewed. Validator tests exist, plus an integration test for the 403 case.
-- [ ] [docs/api/users.md](../../../docs/api/users.md) lists the allowed roles.
-- [ ] Any migration has a `Down`.
+- [x] Reviewed. Validator tests exist, plus an integration test for the 403 case. *(The 403 test runs on TestServer with the real `UsersController` and authorization, not on PostgreSQL.)*
+- [x] [docs/api/users.md](../../../docs/api/users.md) lists the allowed roles.
+- [ ] Any migration has a `Down`. *(No migration was added. The optional CHECK constraint waits for Q2.)*
 - [ ] CI is green.
 
 ### Risks and notes
 
 - An admin account stored with a stray role value cannot reach Admin endpoints today. Clean the data before relying on any admin bootstrap (006-05).
+- **Implemented (2026-12-26, uncommitted), code part only.** Developer 1; Reviewer 1; 2 review rounds.
+  - New `Domain/Users/Roles.cs` defines `User`, `Admin` and `UserOrAdmin` (`"User,Admin"`), plus `IsValid`. The match is exact and case-sensitive, with no normalization.
+  - Both user validators reject any other role. On create, `""` returns both rule messages, which is consistent with the documented 400 format. On update, `null` leaves the role unchanged, and `""` is now rejected instead of stripping every role.
+  - `UserService.Create` and `Update` throw the new `InvalidUserRoleException` (400) before any repository write.
+  - The 37 attributes and `IsInRole` use the constants. The reviewer’s before-and-after dump of every endpoint’s access is identical.
+  - [docs/api/users.md](../../../docs/api/users.md) and [docs/api/auth.md](../../../docs/api/auth.md) are updated.
+- **Tests.**
+  - Validator, service and status tests.
+  - Endpoint tests on TestServer with the real `UsersController`, `AddAuth` and `AddUsersModule`: `Owner` gets 400; a `User` on PATCH gets 403; a lower-case `admin` claim is refused. On GET `{id}`, an Admin or the owner gets 200 and another User gets 403.
+  - `EndpointAccessSnapshotTests`: one expected line for each of the 81 controller actions. It fails if any endpoint’s access widens or narrows, an attribute is removed, or an endpoint is added. Policies checked in controller code and endpoints mapped in `Program.cs` are outside it.
+  - Results: RestApi.Test 102/102, Domain.Test 20/20, Data.Test 4/4, Sheard.Test 1/1. Every reviewer mutation was caught in round 2.
+- **Open:**
+  - Query the existing `Users.Role` values (Q14).
+  - The optional CHECK constraint (Q2).
+  - Until the data is checked, any account with a stray role stays locked out of role-protected endpoints, which is today’s behaviour too.
 
 ---
 
@@ -731,7 +802,7 @@ Optional CHECK constraint on `Users.Role` (🔒 migration on shared data), and a
 | Title | Enforce unique usernames in the database |
 | Priority | P0 · launch gate |
 | Type | Database |
-| Status | Not started |
+| Status | BLOCKED: Q2 migration |
 | Gate | Yes |
 | Approval | 🔒 migration with a unique index on shared data; it fails if duplicates exist |
 
@@ -742,7 +813,7 @@ Uniqueness is checked only in the application: "find, then insert". Two simultan
 ### Current implementation
 
 - ✅ **Create** checks with `FindByUsername` before the insert ([UserService.cs:10-13](../../../StoreBackend/Domain/Users/Services/UserService.cs#L10-L13)). **Update** checks the same way ([UserService.cs:57-63](../../../StoreBackend/Domain/Users/Services/UserService.cs#L57-L63)).
-- ✅ **Lookup.** `FindByUsername` uses an exact, case-sensitive match with `DeletedAt == null` and `FirstOrDefaultAsync` ([UsersRepository.cs:96-100](../../../StoreBackend/Data/Users/UsersRepository.cs#L96-L100)).
+- ✅ **Lookup.** `FindByUsername` uses an exact, case-sensitive match with `DeletedAt == null` and `FirstOrDefaultAsync` ([UsersRepository.cs:88-92](../../../StoreBackend/Data/Users/UsersRepository.cs#L88-L92)).
 - ✅ **No index.** `Username` is only `IsRequired()` ([ApplicationDbContext.cs:418-420](../../../StoreBackend/Data/ApplicationDbContext.cs#L418-L420)). The model snapshot's `Users` block has no `HasIndex`.
 - ✅ **Error mapping.** `ResourceAlreadyExistsException` already maps to 409 ([DomainExceptionStatusMap.cs:24](../../../StoreBackend/RestApi/ErrorHandling/DomainExceptionStatusMap.cs#L24)).
 - 🔶 **Duplicates.** Whether duplicates or case-variants already exist in any database is unknown.
@@ -828,7 +899,7 @@ None to the shapes. Under a race, a duplicate now answers 409 instead of creatin
 | Title | Remove dead auth code and the duplicated token issuing |
 | Priority | P0 · not a launch gate |
 | Type | Backend |
-| Status | Not started |
+| Status | APPROVED (uncommitted). Developer 1; independent review PASS by Reviewer 1 (2026-12-26, 2 rounds). Awaiting the owner's commit approval |
 | Gate | No |
 | Approval | — |
 
@@ -840,14 +911,14 @@ The Domain layer already declares the right port, `IJwtTokenGenerator`, but noth
 
 ### Current implementation
 
-- ✅ **Live implementation.** `Domain.Auth.AuthService(IUsersRepository, IConfiguration, ILogger)` ([AuthService.cs:12](../../../StoreBackend/Domain/Auth/AuthService.cs#L12)). Token building is duplicated at :28-53 and :104-122.
+- ✅ **Live implementation.** `Domain.Auth.AuthService(IUsersRepository, IConfiguration, ILogger)` ([AuthService.cs](../../../StoreBackend/Domain/Auth/AuthService.cs) (line 12 at `31e0ada`)). Token building is duplicated at :28-53 and :104-122.
 - ✅ **Dead implementation.**
-  - `RestApi.Setup.AuthService : RestApi.Setup.IAuthService` ([RestApi/Setup/Auth/AuthService.cs](../../../StoreBackend/RestApi/Setup/Auth/AuthService.cs)). Its interface is declared as `RestApi.Setup.IAuthService : IJwtTokenGenerator` in [IJwtService.cs:5](../../../StoreBackend/RestApi/Setup/Auth/IJwtService.cs#L5).
+  - `RestApi.Setup.AuthService : RestApi.Setup.IAuthService` (`RestApi/Setup/Auth/AuthService.cs`, deleted in 007-08). Its interface is declared as `RestApi.Setup.IAuthService : IJwtTokenGenerator` in `IJwtService.cs:5` (also deleted in 007-08).
   - It reads `Jwt:Key` (:20) and `Jwt:DurationInMinutes` (:27), and emits `ClaimTypes.Name` and `ClaimTypes.Role`.
-  - It is never registered; [AuthSetup.cs:15](../../../StoreBackend/RestApi/Setup/Auth/AuthSetup.cs#L15) registers only the Domain one.
-- ✅ **Unused settings.** `JwtSettings` binds `Jwt` ([AuthSetup.cs:12](../../../StoreBackend/RestApi/Setup/Auth/AuthSetup.cs#L12), [JwtSettings.cs](../../../StoreBackend/RestApi/Setup/Auth/JwtSettings.cs)), but nothing injects `IOptions<JwtSettings>`.
+  - It is never registered; [AuthSetup.cs:29](../../../StoreBackend/RestApi/Setup/Auth/AuthSetup.cs#L29) registers only the Domain one.
+- ✅ **Unused settings.** `JwtSettings` binds `Jwt` ([AuthSetup.cs:15-16](../../../StoreBackend/RestApi/Setup/Auth/AuthSetup.cs#L15-L16), [JwtSettings.cs](../../../StoreBackend/RestApi/Setup/Auth/JwtSettings.cs)), but nothing injects `IOptions<JwtSettings>`.
 - ✅ **Unused port.** `Domain.Auth.IJwtTokenGenerator.GenerateToken(userId, username, role)` exists ([IJwtTokenGenerator.cs](../../../StoreBackend/Domain/Auth/IJwtTokenGenerator.cs)), and nothing in Domain uses it.
-- ✅ **Empty repository.** `IAuthRepository` is empty ([IAuthRepository.cs](../../../StoreBackend/Domain/Auth/IAuthRepository.cs)). `Data.Auth.AuthRepository` has an unused `FindByUsername` ([AuthRepository.cs](../../../StoreBackend/Data/Auth/AuthRepository.cs)). It is registered at [Data/DataSetup.cs:60](../../../StoreBackend/Data/DataSetup.cs#L60) and injected nowhere.
+- ✅ **Empty repository.** `IAuthRepository` is empty (`IAuthRepository.cs`, deleted in 007-08). `Data.Auth.AuthRepository` has an unused `FindByUsername` (`AuthRepository.cs`, deleted in 007-08). It is registered at [Data/DataSetup.cs](../../../StoreBackend/Data/DataSetup.cs) (line 60 at `31e0ada`; removed by 007-08) and injected nowhere.
 - ✅ **Documented.** [docs/api/auth.md:21](../../../docs/api/auth.md) already calls the RestApi class dead code.
 
 ### Required changes
@@ -873,10 +944,10 @@ The Domain layer already declares the right port, `IJwtTokenGenerator`, but noth
 ### Affected files or modules
 
 - [StoreBackend/Domain/Auth/AuthService.cs](../../../StoreBackend/Domain/Auth/AuthService.cs) and [Domain/Auth/IJwtTokenGenerator.cs](../../../StoreBackend/Domain/Auth/IJwtTokenGenerator.cs).
-- [Domain/Auth/IAuthRepository.cs](../../../StoreBackend/Domain/Auth/IAuthRepository.cs) (delete).
-- [RestApi/Setup/Auth/AuthService.cs](../../../StoreBackend/RestApi/Setup/Auth/AuthService.cs) (rewrite) and [IJwtService.cs](../../../StoreBackend/RestApi/Setup/Auth/IJwtService.cs) (delete).
+- `Domain/Auth/IAuthRepository.cs` (delete; done).
+- `RestApi/Setup/Auth/AuthService.cs` (rewritten as [JwtTokenGenerator.cs](../../../StoreBackend/RestApi/Setup/Auth/JwtTokenGenerator.cs)) and `IJwtService.cs` (delete; done).
 - [JwtSettings.cs](../../../StoreBackend/RestApi/Setup/Auth/JwtSettings.cs), [AuthSetup.cs](../../../StoreBackend/RestApi/Setup/Auth/AuthSetup.cs) and [AuthConfigurations.cs](../../../StoreBackend/RestApi/Setup/Auth/AuthConfigurations.cs).
-- [Data/Auth/AuthRepository.cs](../../../StoreBackend/Data/Auth/AuthRepository.cs) (delete) and [Data/DataSetup.cs](../../../StoreBackend/Data/DataSetup.cs).
+- `Data/Auth/AuthRepository.cs` (delete; done) and [Data/DataSetup.cs](../../../StoreBackend/Data/DataSetup.cs).
 - `StoreBackend/RestApi/appsettings.Development.json` (key names only, with 001-03).
 
 ### API changes
@@ -895,10 +966,10 @@ None.
 
 ### Acceptance criteria
 
-- [ ] `grep -r "IConfiguration" StoreBackend/Domain/Auth` returns nothing.
-- [ ] Exactly one class creates a `JwtSecurityToken`.
-- [ ] A token issued after the change decodes to the same three claim names as before (snapshot-compare the claim *names*).
-- [ ] `IAuthRepository` and `AuthRepository` are gone, and the solution builds.
+- [x] `grep -r "IConfiguration" StoreBackend/Domain/Auth` returns nothing.
+- [x] Exactly one class creates a `JwtSecurityToken`.
+- [x] A token issued after the change decodes to the same three claim names as before (snapshot-compare the claim *names*).
+- [x] `IAuthRepository` and `AuthRepository` are gone, and the solution builds.
 
 ### Test scenarios
 
@@ -909,13 +980,46 @@ None.
 
 ### Definition of Done
 
-- [ ] Reviewed. The integration tests for login and refresh pass.
-- [ ] The dead-code note is removed from [docs/api/auth.md](../../../docs/api/auth.md).
+- [ ] Reviewed. The integration tests for login and refresh pass. *(Reviewed: yes. Database-backed login and refresh tests need 011-02 and Docker. The token, validation and Domain unit tests pass.)*
+- [x] The dead-code note is removed from [docs/api/auth.md](../../../docs/api/auth.md).
 - [ ] CI is green.
 
 ### Risks and notes
 
 - Changing a claim name would sign out every user and break `isAdmin` in the frontend. The claim-name snapshot test guards against that.
+- **Implemented (2026-12-26, uncommitted).**
+  - New `RestApi/Setup/Auth/JwtTokenGenerator.cs` implements `Domain.Auth.IJwtTokenGenerator`:
+    - It reads `JwtSettings` (`SecretKey`, `Issuer`, `Audience`, `AccessTokenMinutes` = 30) and `TimeProvider`.
+    - It is registered in `AuthSetup`, next to `TryAddSingleton(TimeProvider.System)`.
+    - It still uses `new JwtSecurityToken(...)` plus `WriteToken`, so the claim types are written in full.
+  - `Domain.Auth.AuthService`:
+    - It takes `IJwtTokenGenerator` instead of `IConfiguration`.
+    - Login and refresh each make one call to it.
+    - Login now issues the access token before it saves the new refresh token, the same order refresh already used, so a signing failure saves nothing.
+  - `AuthConfigurations` configures the bearer options from the same `JwtSettings`.
+  - Deleted, all unused:
+    - `RestApi/Setup/Auth/AuthService.cs` and `IJwtService.cs`;
+    - `Domain/Auth/IAuthRepository.cs` and `Data/Auth/AuthRepository.cs`, with its registration;
+    - `RestApi/Setup/Auth/RefreshToken.cs`. This class is not listed in this task, but it is dead auth code from the initial commit.
+  - [docs/api/auth.md](../../../docs/api/auth.md) is updated.
+- **Token compatibility, checked by the reviewer.** HEAD and the new code were run side by side with the real Development configuration:
+  - The header and payload are identical: the full `nameidentifier` and `emailaddress` URIs, `role`, `exp`, `iss`, `aud`, in the same order.
+  - The lifetime is still 30 minutes.
+  - Old tokens are accepted by the new code, and new tokens by the old code.
+  - A dump of the authentication and bearer options is identical before and after.
+- **Tests.**
+  - New: `RestApi.Test/Auth/JwtTokenGeneratorTests.cs` and `AuthSetupTests.cs`, plus `Domain.Test/Auth/AuthServiceTests.cs`.
+    - The generator tests check the payload keys and the HS256 header.
+    - The setup tests run the real `AddAuth` registration with a fake key: accepted, wrong key, no token, Admin versus User.
+    - The Domain tests check the generator arguments, and that nothing is saved when token creation fails.
+  - Results: RestApi.Test 72/72, Domain.Test 7/7, Data.Test 4/4, Sheard.Test 1/1. The build has 0 errors.
+  - The reviewer ran 29 mutations in round 1, then re-checked the fixes in round 2. Every mutation that matters was caught.
+- **Deliberately left for other tasks:**
+  - the `DateTime.Now` refresh-token expiry (007-03);
+  - the inverted check in `Logout` (007-01);
+  - login timing and log messages (007-04);
+  - removing `Jwt:Key` and `Jwt:DurationInMinutes` from `appsettings.Development.json` (001-03). That file holds real credentials and was not edited. Both keys are still unused.
+- **Follow-up, not P0.** `Domain.csproj` still references `JwtBearer`, `Microsoft.IdentityModel.Tokens` and `System.IdentityModel.Tokens.Jwt`, and Domain's code no longer uses them. Move the token packages to `RestApi` before removing them from Domain, so RestApi's transitive versions do not drop.
 
 ---
 
@@ -927,7 +1031,7 @@ None.
 | Title | Keep the frontend session consistent across tabs |
 | Priority | P0 · not a launch gate |
 | Type | Frontend |
-| Status | Not started |
+| Status | APPROVED (uncommitted). Developer 2; independent review PASS by Reviewer 2 (2026-12-26, 3 rounds). The manual two-tab check is the owner's step. Awaiting the owner's commit approval |
 | Gate | No |
 | Approval | — |
 
@@ -937,9 +1041,11 @@ Each tab keeps its own in-memory copy of the session and writes it to `localStor
 
 ### Current implementation
 
-- ✅ **Session state.** `AuthStore` reads `localStorage` once, at construction ([auth-store.ts:35](../../../Store-frontend/src/app/core/services/common/auth-store.ts#L35)), and writes on `set` and `clear` (:49-69). There is no `storage` event listener.
-- ✅ **Refresh.** `SessionService.refresh` is single-flight within one tab only ([session.ts:41-65](../../../Store-frontend/src/app/core/services/common/session.ts#L41-L65)). On any error it calls `store.clear()` (:54-57).
-- ✅ **Interceptor.** It refreshes once on a 401 and replays the request ([auth-interceptor.ts:31-48](../../../Store-frontend/src/app/core/interceptors/auth-interceptor.ts#L31-L48)).
+Recorded when the task was planned. 007-09 has since changed this code (see "Implemented" below); the links point at the same places today.
+
+- ✅ **Session state.** `AuthStore` reads `localStorage` once, at construction ([auth-store.ts:36](../../../Store-frontend/src/app/core/services/common/auth-store.ts#L36)), and writes on `set` and `clear`. There is no `storage` event listener.
+- ✅ **Refresh.** `SessionService.refresh` is single-flight within one tab only ([session.ts:74-94](../../../Store-frontend/src/app/core/services/common/session.ts#L74-L94)). On any error it calls `store.clear()`.
+- ✅ **Interceptor.** It refreshes once on a 401 and replays the request ([auth-interceptor.ts:47-82](../../../Store-frontend/src/app/core/interceptors/auth-interceptor.ts#L47-L82)).
 - ✅ **No tests.** `auth-store.ts` and `session.ts` have no spec files. Only `auth-interceptor.spec.ts` (6 tests) covers the refresh path.
 
 ### Required changes
@@ -982,9 +1088,9 @@ None.
 
 ### Acceptance criteria
 
-- [ ] With two tabs open, a refresh in tab A does not sign out tab B, and tab B's next request uses the new token.
-- [ ] Signing out in tab A signs out tab B immediately (the header shows signed-out without a reload).
-- [ ] Losing the network during a refresh does not sign the user out.
+- [x] With two tabs open, a refresh in tab A does not sign out tab B, and tab B's next request uses the new token. *(Met in the specs with simulated tabs. In a browser this holds in secure contexts (HTTPS or `localhost`), where Web Locks exists. On plain HTTP, two tabs refreshing at the same moment can still race (tracker I13). The manual two-tab check is the owner's step, below.)*
+- [x] Signing out in tab A signs out tab B immediately (the header shows signed-out without a reload). *(Specs: a removed key sets `isSignedIn()` to false; the header reads that signal.)*
+- [x] Losing the network during a refresh does not sign the user out.
 
 ### Test scenarios
 
@@ -998,13 +1104,23 @@ None.
 
 ### Definition of Done
 
-- [ ] Reviewed. The new spec files are green. Manual check in two real tabs.
-- [ ] AXE and WCAG are unaffected (no UI change).
-- [ ] CI is green.
+- [x] Reviewed (Reviewer 2, 3 rounds). The new spec files are green.
+- [ ] Manual check in two real tabs. The owner's step: on `localhost` (or HTTPS), sign in, open a second tab, let one tab refresh (or force it), and check that the other stays signed in; then sign out in one tab and check that the other's header changes without a reload.
+- [x] AXE and WCAG are unaffected (no UI change).
+- [ ] CI is green. Waits for the first GitHub run (011-06).
 
 ### Risks and notes
 
 - `localStorage` stays readable by script (XSS). See the parent's P1 note.
+- **Implemented (2026-12-26, uncommitted).** Developer 2; Reviewer 2; 3 review rounds.
+  - `AuthStore` listens for the `storage` event on `STOR.session`, and for a clear of the whole storage (a `null` key). It re-reads the session without writing it back (`sync()`). The listener is removed through `DestroyRef`.
+  - `SessionService.refresh` runs under the Web Lock `stor-refresh`. Where Web Locks is missing (outside secure contexts and in old browsers), it falls back to the in-tab single-flight. Inside the lock it re-reads storage: a newer, unexpired session stored by another tab is adopted with no API call, and a session signed out meanwhile is not renewed.
+  - Only a rejected refresh (400 or 401) clears the session, and not when another tab had already rotated the token. A network error, a rate limit or a server error keeps it. A refresh with no answer after 60 s gives up, so the next tab can try; 60 s matches nginx's default proxy timeout.
+  - The auth interceptor replays a request only under the same user's session: the user id from the token, or the email claim if there is no id. A request sent under another account, or with a token that names nobody, is not replayed under a replacement session. When another tab has already refreshed for the same user, the request is replayed with the stored token and no refresh call.
+  - Frontend tests went from 307 to 348, all passing; `ng build` has the 4 existing SCSS warnings; lint passes. Reviewer 2 checked each fix by reverting it.
+  - Not done, by choice: an optional 15 s limit on waiting for the lock. Reviewer 2 agreed. Each lock holder is bounded by its own 60 s timeout, and a 15 s limit would fail writes that the holder's refresh could still rescue.
+- **Left for later (from the reviews; see the tracker):** I13 (two tabs on plain HTTP can both rotate; 007-02's conditional rotation or HTTPS fixes it), I14 (the cart does not reload when another tab switches account; P1), I15 (error mapping after a replay; P1), I17 (spec teardown hygiene; low).
+- **From the 011-01 test audit (2026-12-26, [test-audit.md](../../testing/test-audit.md)):** there are no specs for `auth-store.ts` or `session.ts`, and two concurrent 401s sharing one refresh are untested. Add them here or in 011-05.
 
 ---
 
@@ -1016,7 +1132,7 @@ None.
 | Title | Fix the coupon-preview authorization |
 | Priority | P0 · not a launch gate |
 | Type | Backend |
-| Status | Not started |
+| Status | APPROVED (uncommitted). Developer 1; independent review PASS by Reviewer 1 (2026-12-26, 2 rounds). Awaiting the owner's commit approval |
 | Gate | No |
 | Approval | — |
 
@@ -1028,8 +1144,8 @@ The frontend does not call preview today: checkout sends `couponCode: null`. Ope
 
 ### Current implementation
 
-- ✅ **Attributes.** Class-level `[Authorize(Roles = "Admin")]` ([CouponsController.cs:17](../../../StoreBackend/RestApi/Coupons/Controllers/CouponsController.cs#L17)). Action-level `[Authorize(Roles = "User,Admin")]` on `POST preview` ([CouponsController.cs:133-134](../../../StoreBackend/RestApi/Coupons/Controllers/CouponsController.cs#L133-L134)).
-- ✅ **Documented.** [docs/api/coupons.md:14](../../../docs/api/coupons.md) records "Admin only (see quirk)".
+- ✅ **Attributes.** Class-level `[Authorize(Roles = "Admin")]`, and action-level `[Authorize(Roles = "User,Admin")]` on `POST preview`. *(Since 007-10, the Admin role sits on each staff action, for example [CouponsController.cs:35](../../../StoreBackend/RestApi/Coupons/Controllers/CouponsController.cs#L35), and preview has `User,Admin` with its limiter at [CouponsController.cs:144-146](../../../StoreBackend/RestApi/Coupons/Controllers/CouponsController.cs#L144-L146).)*
+- ✅ **Documented.** [docs/api/coupons.md:14](../../../docs/api/coupons.md) records "Admin only (see quirk)". *(Removed by 007-10.)*
 - ✅ **The correct pattern already exists.** `UsersController` puts roles on the actions on purpose, to avoid this AND trap ([UsersController.cs:14-18](../../../StoreBackend/RestApi/Users/Controllers/UsersController.cs#L14-L18)).
 - ✅ **Unused by the frontend.** No frontend code calls coupon preview (grep for `preview` in `Store-frontend/src/app` finds no coupon call).
 
@@ -1068,8 +1184,8 @@ None.
 
 ### Acceptance criteria
 
-- [ ] A `User` token gets 200 or 404 (not 403) on preview, and 403 on every other coupon route.
-- [ ] More than the limit of previews per minute from one user gets 429.
+- [x] A `User` token gets 200 or 404 (not 403) on preview, and 403 on every other coupon route.
+- [x] More than the limit of previews per minute from one user gets 429.
 
 ### Test scenarios
 
@@ -1082,10 +1198,20 @@ None.
 
 ### Definition of Done
 
-- [ ] Reviewed. The authorization matrix test is green.
-- [ ] [docs/api/coupons.md](../../../docs/api/coupons.md) is updated.
-- [ ] CI is green.
+- [x] Reviewed (Reviewer 1, 2 rounds). The authorization matrix test is green.
+- [x] [docs/api/coupons.md](../../../docs/api/coupons.md) is updated, and so are `carts.md`, `orders.md` and the API README.
+- [ ] CI is green. Waits for the first GitHub run (011-06).
 
 ### Risks and notes
 
 - Moving the role down to the actions risks forgetting one. The matrix test catches that.
+- **Implemented (2026-12-26, uncommitted).** Developer 1; Reviewer 1; 2 review rounds.
+  - `CouponsController` has no class-level role. `Roles.Admin` sits on the five staff actions (list, create, get by id, get by code, update), and preview keeps `Roles.UserOrAdmin`. `GET code/{code}` stays Admin-only.
+  - Preview is limited to 20 per minute per user: `CouponPreviewLimiter` in `RateLimitingSetup.cs`, not `Program.cs`, because 007-05 moved the policies there. The key is the user-id claim in the token. Admins are limited too. Over the limit, the caller gets the existing neutral 429 body with `Retry-After`.
+  - Beyond the plan: `UseRateLimiter` now runs after `UseAuthentication` and `UseAuthorization` ([ApiPipelineSetup.cs:58-63](../../../StoreBackend/RestApi/Setup/ApiPipelineSetup.cs#L58-L63)). Before authentication there is no user to partition by, so every caller would have shared one bucket. Requests turned away with 401 or 403 no longer use up anyone's allowance.
+  - Login, refresh and logout have no authorization requirement, so their per-IP limits behave as before; Reviewer 1 checked them with junk bearer tokens. The cost: every request with a bearer header is now JWT-validated before the limiter (one HMAC check and one log line).
+  - The 007-06 access snapshot changed only for preview, where User gains access.
+  - `CouponAccessTests` has 16 tests: the staff matrix (anonymous 401, User 403, Admin through); preview with a valid, unknown or expired code, an empty cart and no cart; the 21st preview (429 with `Retry-After`, and a second user unaffected); and two tests that 401 and 403 use no allowance. `LogoutEndpointTests` now runs on the production pipeline.
+  - Docs: `coupons.md` (access, limit, 429), `carts.md`, `orders.md` and the API README no longer say preview is Admin-only.
+  - Not covered by tests: a successful admin PATCH (EF InMemory has no `ExecuteUpdate`), and the window resetting after a minute.
+- **Left for later:** a global fallback authorization policy, so that a new action without `[Authorize]` fails closed (tracker I18, P1). A bare class-level `[Authorize]` was considered and not added; Reviewer 1 advised against it, because it would not stop the likelier mistake of a missing Admin role.
