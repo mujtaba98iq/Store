@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
 import { OrderStatus } from '@app/core/models/enums/order-status';
-import { MyOrdersQuery, Order } from '@app/core/models/interfaces/order';
+import { MyOrdersQuery, Order, unitCount } from '@app/core/models/interfaces/order';
 import { ApiOrdersService } from '@app/core/services/api/orders';
 import { describeError } from '@app/core/utils/api-error';
 
@@ -74,7 +74,7 @@ export class MyOrdersStore {
   readonly cards = computed<readonly OrderCard[]>(() =>
     (this.orders.hasValue() ? (this.orders.value()?.data ?? []) : []).map((order) => ({
       order,
-      unitCount: order.items.reduce((total, item) => total + item.quantity, 0),
+      unitCount: unitCount(order),
       itemsPreview: previewOf(order),
     })),
   );

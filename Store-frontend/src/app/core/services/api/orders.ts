@@ -1,6 +1,7 @@
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Injectable, Injector, Signal, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+import { OrderDirection } from '@app/core/models/enums/order-direction';
 import { PaginatedResult } from '@app/core/models/interfaces/api-response';
 import { CheckoutBody, MyOrdersQuery, Order } from '@app/core/models/interfaces/order';
 import { ErrorNotification, errorNotification } from '@app/core/utils/error-notification';
@@ -25,9 +26,57 @@ function toParams(query: MyOrdersQuery): Record<string, string | number> {
   return params;
 }
 
+/** Mirrors `Domain.Orders.OrderOrderBy`, by name. */
+export type OrderOrderBy = 'CreatedAt' | 'UpdatedAt' | 'TotalAmount' | 'Status';
+
 /**
- * One method per endpoint of the API's orders resource that a customer can reach.
- * Every one of them is behind the `User,Admin` roles.
+ * Mirrors the query string bound to `Domain.Orders.OrderFilters` on the Admin-only
+ * `GET /orders`. An empty string or `null` means the filter is not set.
+ */
+export interface AdminOrdersQuery {
+  readonly page: number;
+  readonly pageSize: number;
+  readonly status: string;
+  /** Matched exactly by the API. */
+  readonly orderNumber: string;
+  /** ISO instants, inclusive at both ends. */
+  readonly createdFrom: string;
+  readonly createdTo: string;
+  readonly minTotalAmount: number | null;
+  readonly maxTotalAmount: number | null;
+  readonly orderBy: OrderOrderBy;
+  readonly orderByDirection: keyof typeof OrderDirection;
+}
+
+function toAdminParams(query: AdminOrdersQuery): Record<string, string | number> {
+  const params: Record<string, string | number> = {
+    ...toParams(query),
+    OrderBy: query.orderBy,
+    OrderByDirection: query.orderByDirection,
+  };
+
+  if (query.orderNumber) {
+    params['OrderNumber'] = query.orderNumber;
+  }
+  if (query.createdFrom) {
+    params['CreatedFrom'] = query.createdFrom;
+  }
+  if (query.createdTo) {
+    params['CreatedTo'] = query.createdTo;
+  }
+  if (query.minTotalAmount !== null) {
+    params['MinTotalAmount'] = query.minTotalAmount;
+  }
+  if (query.maxTotalAmount !== null) {
+    params['MaxTotalAmount'] = query.maxTotalAmount;
+  }
+
+  return params;
+}
+
+/**
+ * One method per endpoint of the API's orders resource that the app calls. All are
+ * behind the `User,Admin` roles; `list` is Admin only.
  *
  * It lives in `core` rather than in the orders module because checkout and the
  * admin orders page will call the same endpoints.
@@ -46,6 +95,21 @@ export class ApiOrdersService {
       () => ({
         url: MY_ORDERS_URL,
         params: toParams(query()),
+        context: errorNotification(ErrorNotification.Silent),
+      }),
+      { injector: this.injector },
+    );
+  }
+
+  /**
+   * Every customer's orders, for staff - refetches whenever `query` changes.
+   * Silent: the page reports a failed read itself, with a retry.
+   */
+  list(query: Signal<AdminOrdersQuery>) {
+    return httpResource<PaginatedResult<Order>>(
+      () => ({
+        url: ORDERS_URL,
+        params: toAdminParams(query()),
         context: errorNotification(ErrorNotification.Silent),
       }),
       { injector: this.injector },

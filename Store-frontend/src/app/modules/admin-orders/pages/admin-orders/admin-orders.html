@@ -1,0 +1,189 @@
+<section class="admin">
+  <div class="admin__shell">
+    <header class="admin__head">
+      <div>
+        <h1 class="admin__title">Manage orders</h1>
+        <p class="admin__count" aria-live="polite">
+          @if (store.isLoading()) {
+            Loading orders…
+          } @else if (!store.errorMessage()) {
+            {{ store.totalCount() }} {{ store.totalCount() === 1 ? 'order' : 'orders' }}
+          }
+        </p>
+      </div>
+
+      <div class="admin__actions">
+        <button
+          class="btn btn--sm btn--light clear-filters"
+          type="button"
+          [disabled]="!store.hasFilters()"
+          (click)="store.clearFilters()"
+        >
+          Clear filters
+        </button>
+      </div>
+    </header>
+
+    <div class="toolbar admin__toolbar">
+      <div class="toolbar__controls" role="group" aria-label="Filter orders">
+        <div class="field field--select">
+          <label class="field__label" for="order-status">Status</label>
+          <select id="order-status" class="field__input" (change)="setFrom(store.status, $event)">
+            <option value="" [selected]="!store.status()">All</option>
+            @for (status of store.statuses; track status) {
+              <option [value]="status" [selected]="status === store.status()">{{ status }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="field">
+          <label class="sr-only" for="order-number">Order number (exact)</label>
+          <input
+            id="order-number"
+            class="field__input"
+            type="search"
+            placeholder="Exact order number"
+            [value]="store.orderNumberInput()"
+            (input)="setFrom(store.orderNumberInput, $event)"
+          />
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="order-from">From</label>
+          <input
+            id="order-from"
+            class="field__input"
+            type="date"
+            [value]="store.fromInput()"
+            (input)="setFrom(store.fromInput, $event)"
+          />
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="order-to">To</label>
+          <input
+            id="order-to"
+            class="field__input"
+            type="date"
+            [value]="store.toInput()"
+            (input)="setFrom(store.toInput, $event)"
+          />
+        </div>
+
+        <div class="field field--range">
+          <label class="field__label" for="order-min">Total</label>
+          <input
+            id="order-min"
+            class="field__input field__input--amount"
+            type="number"
+            inputmode="decimal"
+            min="0"
+            placeholder="Min"
+            aria-label="Lowest total"
+            [value]="store.minInput()"
+            (input)="setFrom(store.minInput, $event)"
+          />
+          <span class="field__dash" aria-hidden="true">–</span>
+          <label class="sr-only" for="order-max">Highest total</label>
+          <input
+            id="order-max"
+            class="field__input field__input--amount"
+            type="number"
+            inputmode="decimal"
+            min="0"
+            placeholder="Max"
+            [value]="store.maxInput()"
+            (input)="setFrom(store.maxInput, $event)"
+          />
+        </div>
+      </div>
+    </div>
+
+    @if (store.errorMessage()) {
+      <div class="notice" role="alert">
+        <p class="notice__title">{{ store.errorMessage() }}</p>
+        <button class="btn btn--sm btn--light" type="button" (click)="store.reload()">
+          Try again
+        </button>
+      </div>
+    } @else if (store.isLoading() && !store.items().length) {
+      <div class="loading" role="status" aria-label="Loading orders">
+        <app-spinner />
+      </div>
+    } @else if (store.items().length) {
+      <div class="table-wrap">
+        <table class="table">
+          <caption class="sr-only">
+            Orders, page
+            {{
+              store.page()
+            }}
+            of
+            {{
+              store.totalPages()
+            }}
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Order</th>
+              <th scope="col">Date</th>
+              <th scope="col">Recipient</th>
+              <th class="table__count" scope="col">Items</th>
+              <th class="table__count" scope="col">Total</th>
+              <th scope="col">Status</th>
+              <th scope="col">Payment</th>
+              <th scope="col">Shipment</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (order of store.items(); track order.id) {
+              <tr>
+                <th class="table__name" scope="row">
+                  <a class="order-number" [routerLink]="['/orders', order.id]">
+                    {{ order.orderNumber }}
+                  </a>
+                </th>
+                <td class="table__date">
+                  <time [attr.datetime]="order.createdAt">
+                    {{ order.createdAt | date: 'MMM d, y' }}
+                  </time>
+                </td>
+                <td class="recipient">
+                  <span class="recipient__name">{{ order.shippingAddress?.fullName ?? '—' }}</span>
+                  <span class="recipient__phone">
+                    {{ order.shippingAddress?.phoneNumber ?? '—' }}
+                  </span>
+                </td>
+                <td class="table__count">{{ unitCount(order) }}</td>
+                <td class="table__count">{{ order.totalAmount | currency }}</td>
+                <td class="order-state"><app-order-status [status]="order.status" /></td>
+                <td class="payment">{{ order.payments.at(-1)?.paymentStatus ?? '—' }}</td>
+                <td class="shipment">{{ order.shipment?.status ?? '—' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (store.totalPages() > 1) {
+        <app-pager
+          label="Order pages"
+          [page]="store.page()"
+          [totalPages]="store.totalPages()"
+          (pageChange)="store.goToPage($event)"
+        />
+      }
+    } @else {
+      <div class="empty">
+        @if (store.hasFilters()) {
+          <p class="empty__title">No orders match those filters.</p>
+          <button class="btn btn--sm btn--light" type="button" (click)="store.clearFilters()">
+            Clear filters
+          </button>
+        } @else {
+          <p class="empty__title">No orders yet.</p>
+        }
+      </div>
+    }
+  </div>
+</section>

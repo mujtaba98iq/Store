@@ -243,8 +243,13 @@ How shape 3 picks its status (`RestApi/ErrorHandling/DomainExceptionStatusMap.cs
 | Conflict with current state: `ResourceAlreadyExists`, `CouponCodeAlreadyExists`, `CouponNotActive`, `CouponUsageLimitReached`, `InsufficientStock`, `InvalidOrderStatusTransition`, `InvalidPaymentStatusTransition`, `InvalidShipmentStatusTransition`, `OrderAlreadyPaid`, `OrderNotPayable`, `ProductAlreadyReviewed`, `ProductVariantNotPurchasable`, `ProductVariantStillStocked`, `ShipmentAlreadyExists`, `TransactionAlreadyRecorded` | 409 | Written by the rule |
 | Any other domain rule | 400 | Written by the rule |
 | `UnauthorizedAccessException` (bad credentials) | 401 | Always `"Invalid username or password."` |
+| `DbUpdateConcurrencyException` (the record changed between being read and saved) | 409 | `"This record was changed by someone else. Reload it and try again."` |
+| PostgreSQL unique (`23505`) or check (`23514`) violation | 409 | `"The request conflicts with the current state of the store. Please try again."` |
+| PostgreSQL serialization failure (`40001`) or deadlock (`40P01`) | 409 | `"The store was busy with a conflicting request. Please try again."` |
 | `ImageStorageException` (Cloudinary failed) | 502 | `"The image could not be stored. Please try again."` |
 | Anything else | 500 | `"An unexpected error occurred."` plus an `X-Trace-Id` response header that points at the server log line |
+
+The database 409s can come from any endpoint that writes, and carry no `X-Trace-Id`. Let the user decide whether to try again; don't retry in a loop. Any other database error is a 500.
 
 Domain messages are written for end users, so the frontend can show `message` as-is. It must not show the ProblemDetails `title` or anything else from shape 2 verbatim.
 

@@ -1,7 +1,10 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using Domain.Exeptions;
 using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace RestApi.ErrorHandling;
 
@@ -116,10 +119,67 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
                 StatusCodes.Status502BadGateway,
                 new ApiError { Message = "The image could not be stored. Please try again." }),
 
+            // Someone else saved the row between this request's read and its write.
+            // It derives from DbUpdateException, so it is matched before the rest.
+            DbUpdateConcurrencyException => (
+                StatusCodes.Status409Conflict,
+                new ApiError { Message = "This record was changed by someone else. Reload it and try again." }),
+
+            // The database refusing a write is how two requests that collide are
+            // kept apart. Its own message names tables and constraints, so it is
+            // never passed on.
+            _ when TryGetPostgresConflict(exception, out var conflict) => (
+                StatusCodes.Status409Conflict,
+                new ApiError
+                {
+                    Message = conflict.SqlState is PostgresErrorCodes.SerializationFailure
+                            or PostgresErrorCodes.DeadlockDetected
+                        ? "The store was busy with a conflicting request. Please try again."
+                        : "The request conflicts with the current state of the store. Please try again.",
+                }),
+
             _ => (
                 StatusCodes.Status500InternalServerError,
                 new ApiError { Message = UnexpectedMessage }),
         };
+
+    /// <summary>
+    /// Finds the database error behind an exception, if it is a conflict with the
+    /// current state of the data: a unique or check violation, or a serialization
+    /// failure or deadlock, of which only the last two are worth retrying unchanged.
+    /// It arrives bare from <c>ExecuteUpdateAsync</c> and raw SQL, inside a
+    /// <see cref="DbUpdateException"/> from <c>SaveChanges</c>, and - for a
+    /// serialization failure or a deadlock - inside one more
+    /// <see cref="InvalidOperationException"/>, added by the provider's execution
+    /// strategy to suggest retrying. An <see cref="AggregateException"/> is
+    /// deliberately not looked into.
+    /// </summary>
+    private static bool TryGetPostgresConflict(
+        Exception exception,
+        [NotNullWhen(true)] out PostgresException? conflict)
+    {
+        if (exception is InvalidOperationException { InnerException: { } wrapped })
+        {
+            exception = wrapped;
+        }
+
+        if (exception is DbUpdateException { InnerException: { } cause })
+        {
+            exception = cause;
+        }
+
+        conflict = exception is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation
+                or PostgresErrorCodes.CheckViolation
+                or PostgresErrorCodes.SerializationFailure
+                or PostgresErrorCodes.DeadlockDetected,
+        } postgres
+            ? postgres
+            : null;
+
+        return conflict is not null;
+    }
 
     /// <summary>
     /// Records the method, the path and the trace id - never the query string, the
@@ -138,6 +198,22 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
                 method,
                 path,
                 status,
+                traceId);
+            return;
+        }
+
+        // A conflict the database had to catch usually points at a guard missing in
+        // the code above it, so it is louder than an ordinary refusal.
+        if (TryGetPostgresConflict(exception, out var conflict))
+        {
+            logger.LogWarning(
+                "{Method} {Path} refused with {Status}: database conflict {SqlState} on constraint {ConstraintName}, table {TableName}. TraceId {TraceId}",
+                method,
+                path,
+                status,
+                conflict.SqlState,
+                conflict.ConstraintName,
+                conflict.TableName,
                 traceId);
             return;
         }

@@ -99,6 +99,11 @@ export interface Order {
   readonly updatedById: string | null;
 }
 
+/** Units across every line - three of one serum is three items, not one. */
+export function unitCount(order: Order): number {
+  return order.items.reduce((total, item) => total + item.quantity, 0);
+}
+
 /**
  * Mirrors `RestApi.Orders.ShippingAddressRequest`. The order copies it, so it is
  * sent in full with every checkout rather than referenced by an id.

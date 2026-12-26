@@ -79,6 +79,12 @@ export class Header {
       adminOnly: true,
     },
     {
+      label: 'Manage orders',
+      link: '/admin/orders',
+      activeClass: 'nav__link--active',
+      adminOnly: true,
+    },
+    {
       label: 'Users',
       link: '/users',
       activeClass: 'nav__link--active',

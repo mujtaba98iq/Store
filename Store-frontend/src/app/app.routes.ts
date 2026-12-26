@@ -102,6 +102,14 @@ export const routes: Routes = [
       import('./modules/inventories/pages/inventories/inventories').then((m) => m.Inventories),
   },
   {
+    // Every customer's orders. Apart from `orders`, which is the caller's own.
+    path: 'admin/orders',
+    title: 'STOR — Manage Orders',
+    canActivate: [adminGuard],
+    loadComponent: () =>
+      import('./modules/admin-orders/pages/admin-orders/admin-orders').then((m) => m.AdminOrders),
+  },
+  {
     path: '**',
     redirectTo: '',
   },

@@ -1,0 +1,41 @@
+:host {
+  display: block;
+}
+
+/* The shell, toolbar, table and states are shared - see src/styles/common/. */
+
+/* The two amount bounds read as one range control, as on the inventories page. */
+.field--range {
+  gap: 0.35rem;
+}
+
+.field__input--amount {
+  width: 6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.field__dash {
+  color: var(--STOR-ink-soft);
+}
+
+.table__count {
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.order-number {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.recipient__name,
+.recipient__phone {
+  display: block;
+}
+
+.recipient__phone {
+  color: var(--STOR-ink-soft);
+  font-size: 0.875rem;
+}
